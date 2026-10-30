@@ -1,7 +1,7 @@
 import { WorthStudying } from "../components/WorthStudying";
 import type { Metadata } from "next";
 import { loadLiveDashboard } from "@/lib/live-dashboard-data";
-import { buildAnalyticalCategory, buildMarketSignals, buildMarketState, buildMarketTrend, buildProductRows, buildProductTypeStructure, buildReviewCompetition, buildWorthStudyingProducts, formatExactNumber, formatPercentage, formatPrice, groupMarketSignals, median } from "@/lib/ui-intelligence";
+import { buildAnalyticalCategory, buildMarketSignals, buildMarketState, buildMarketTrend, buildProductRows, buildProductTypeStructure, buildReviewCompetition, buildWorthStudyingProducts, buildTwoDayComparison, buildRangeAnalysis, formatExactNumber, formatPercentage, formatPrice, groupMarketSignals, median } from "@/lib/ui-intelligence";
 import { EmptyState } from "../components/EmptyState";
 import { SignalCard } from "../components/SignalCard";
 import { DashboardDataNotices } from "../components/DashboardDataNotices";
@@ -39,6 +39,13 @@ export default async function MarketPage({ searchParams }: { searchParams?: Prom
   const data = await loadLiveDashboard({ marketDate: typeof query.date === "string" ? query.date : undefined });
   const raw = data.categoryRows.find((row) => row.key === context.category)!;
   const category = buildAnalyticalCategory(raw, data.productMetadata, context);
+  const history = (category.history ?? []).toSorted((a, b) => a.marketDate.localeCompare(b.marketDate));
+  const analysisMode = query.analysis_mode === "compare" || query.analysis_mode === "range" ? String(query.analysis_mode) : "single";
+  const compareDate = typeof query.compare_date === "string" ? query.compare_date : history.filter((day) => day.marketDate < raw.marketDate).at(-1)?.marketDate;
+  const compare = analysisMode === "compare" ? buildTwoDayComparison(history.find((day) => day.marketDate === compareDate), history.find((day) => day.marketDate === raw.marketDate), data.productMetadata) : null;
+  const rangeStart = typeof query.range_start === "string" ? query.range_start : history.at(-2)?.marketDate;
+  const rangeEnd = typeof query.range_end === "string" ? query.range_end : raw.marketDate;
+  const range = analysisMode === "range" ? buildRangeAnalysis(history, rangeStart ?? raw.marketDate, rangeEnd, data.productMetadata) : null;
   const trend = buildMarketTrend(category.history ?? [], windowDays, data.productMetadata);
   const state = buildMarketState(category);
   const signals = buildMarketSignals({ categoryRows: [category], productMetadata: data.productMetadata });
@@ -65,6 +72,9 @@ export default async function MarketPage({ searchParams }: { searchParams?: Prom
     <DashboardDataNotices source={data.source} metadataAvailable={data.metadataAvailable} />
     <DecisionHero title={state.volatility ? stateLabel[state.volatility] : "等待比较日"} summary={`${labels.category} · ${labels.segment} 当前市场状态`} tone={state.volatility === "HIGH" ? "danger" : state.volatility === "MEDIUM" ? "warning" : "positive"} />
     <dl className="srOnly"><dt>波动程度 ⓘ</dt><dd>{state.volatility ? metricLabel[state.volatility] : "—"}</dd><dt>整机样本 ⓘ</dt><dd>{category.observations.length}</dd></dl>
+
+    {analysisMode === "compare" && <section className="sectionBlock analysisWorkspace"><div className="sectionHeading"><div><h2>自选两日比较</h2><p>比较两个真实有效市场日，不补造缺失值。</p></div></div>{compare?.ready ? <div className="marketOverviewGrid"><article className="summarySurface"><h3>{compare.startDate} → {compare.endDate}</h3><p>Top10 共同商品：{compare.top10.common} · Top30 共同商品：{compare.top30.common}</p><p>入榜 {compare.entries.length} · 出榜 {compare.exits.length}</p></article><article className="summarySurface"><h3>排名变化</h3>{compare.movers.slice(0, 8).map((row) => <p key={row.asin}><strong>{row.asin}</strong> {row.startRank} → {row.endRank} · {row.rankChange > 0 ? `上升 ${row.rankChange}` : row.rankChange < 0 ? `下降 ${Math.abs(row.rankChange)}` : "持平"}</p>)}</article></div> : <EmptyState description={compare?.reason ?? "请选择两个有效市场日。"} />}</section>}
+    {analysisMode === "range" && <section className="sectionBlock analysisWorkspace"><div className="sectionHeading"><div><h2>区间分析</h2><p>只使用选定范围内实际存在的市场日，缺失点保留为空。</p></div></div>{range?.ready ? <><div className="marketOverviewGrid"><article className="summarySurface"><h3>{range.summary.startDate} → {range.summary.endDate}</h3><p>有效市场日 {range.summary.completeDays} · Top10 共同商品 {range.summary.top10Overlap ?? "—"} · Top30 共同商品 {range.summary.top30Common ?? "—"}</p></article><article className="summarySurface"><h3>产品趋势</h3>{range.products.slice(0, 8).map((row) => <p key={row.asin}><strong>{row.asin}</strong> {row.startRank ?? "—"} → {row.endRank ?? "—"} · 在榜 {row.presencePercent}%</p>)}</article></div><div className="tableScroll"><table><thead><tr><th>市场日</th><th>Top10 稳定度</th><th>入榜</th><th>出榜</th><th>平均排名变化</th></tr></thead><tbody>{range.marketTrend.map((row) => <tr key={row.marketDate}><td>{row.marketDate}</td><td>{row.top10Stability === null ? "—" : `${row.top10Stability}%`}</td><td>{row.entries ?? "—"}</td><td>{row.exits ?? "—"}</td><td>{row.averageAbsoluteMove ?? "—"}</td></tr>)}</tbody></table></div></> : <EmptyState description={range?.reason ?? "请选择两个有效市场日。"} />}</section>}
 
     <nav className="marketViewTabs" aria-label="市场分析视图">{views.map(([key, label]) => <a aria-current={view === key ? "page" : undefined} className={view === key ? "active" : ""} href={marketHref(context, raw.marketDate, key, windowDays)} key={key}>{label}</a>)}</nav>
     {view === "overview" && <section className="sectionBlock marketTrendSection"><div className="sectionHeading"><div><h2>{windowDays}D 市场趋势</h2><p>只使用有效市场日；与前一等长窗口比较。</p></div></div><div className="marketWindowBar"><span>趋势窗口</span>{windows.map((days) => <a aria-current={windowDays === days ? "true" : undefined} className={windowDays === days ? "active" : ""} href={marketHref(context, raw.marketDate, view, days)} key={days}>{days}D</a>)}<small>{trend.ready ? `${trend.previous.startDate}–${trend.previous.endDate} vs ${trend.current.startDate}–${trend.current.endDate}` : `需要 ${windowDays * 2} 个有效市场日`}</small></div><div className="marketOverviewGrid">
