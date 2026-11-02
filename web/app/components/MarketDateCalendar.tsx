@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { formatMarketDate } from "@/lib/ui-intelligence";
 
@@ -11,6 +11,7 @@ export function MarketDateCalendar({ marketDate, validMarketDates }: { marketDat
   const [open, setOpen] = useState(false);
   const [month, setMonth] = useState(`${marketDate.slice(0, 7)}-01`);
   const valid = useMemo(() => new Set(validMarketDates), [validMarketDates]);
+  useEffect(() => { if (!open) return; const close = (event: MouseEvent) => { const target = event.target as HTMLElement; if (!target.closest(".dateCalendar")) setOpen(false); }; const escape = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); }; document.addEventListener("mousedown", close); document.addEventListener("keydown", escape); return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", escape); }; }, [open]);
   const first = new Date(`${month}T00:00:00Z`);
   const year = first.getUTCFullYear();
   const monthIndex = first.getUTCMonth();
