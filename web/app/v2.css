@@ -625,3 +625,28 @@ html, body { background: var(--page); color: var(--text-1); }
   .evidenceRail dl > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; min-width: 0; }
   .evidenceRail dd { min-width: 0; max-width: none; overflow-wrap: anywhere; white-space: normal; font-size: 9px; }
 }
+
+/* Route-level density rules keep the same command-center rhythm outside the overview. */
+@media (min-width: 1101px) {
+  .reportsWorkspace .workspaceMain,
+  .marketWorkspace .workspaceMain,
+  .productsWorkspace .workspaceMain,
+  .rankingsWorkspace .workspaceMain,
+  .brandsWorkspace .workspaceMain { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .reportsWorkspace .workspaceMain > :is(.dataQualityStatus, .sourceNotice, .reportCommandHero, .reportSummary, .worthStudying, .reportInsightGrid, .reportActivity, .signalEvidence, .reportEvidenceActions, .reportArchiveHeading, .archiveDateControls, .reportArchivePanel),
+  .marketWorkspace .workspaceMain > :is(.dataQualityStatus, .sourceNotice, .decisionHero, .analysisWorkspace, .marketViewTabs, .marketTrendSection, .marketDecisionGrid, .sectionBlock, .rankingSurface),
+  .productsWorkspace .workspaceMain > :is(.dataQualityStatus, .sourceNotice, .productComparePanel, .productBrowserControls, .rankingSurface, .emptyState),
+  .rankingsWorkspace .workspaceMain > :is(.dataQualityStatus, .sourceNotice, .marketContextBar, .rankingToolbar, .rankingSurface),
+  .brandsWorkspace .workspaceMain > :is(.dataQualityStatus, .sourceNotice, .brandPresenceSurface, .sectionBlock, .rankingSurface),
+  .workspaceGrid:not(.overviewWorkspace) .workspaceMain > button { grid-column: 1 / -1; }
+  .analysisWorkspace .workspaceMain { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 1100px) {
+  .reportsWorkspace .workspaceMain,
+  .marketWorkspace .workspaceMain,
+  .productsWorkspace .workspaceMain,
+  .rankingsWorkspace .workspaceMain,
+  .brandsWorkspace .workspaceMain,
+  .analysisWorkspace .workspaceMain { grid-template-columns: 1fr; }
+}
