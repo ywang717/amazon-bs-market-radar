@@ -650,3 +650,81 @@ html, body { background: var(--page); color: var(--text-1); }
   .brandsWorkspace .workspaceMain,
   .analysisWorkspace .workspaceMain { grid-template-columns: 1fr; }
 }
+
+/* Put the hero above the evidence row so the trend rail no longer creates a blank left column. */
+@media (min-width: 1101px) {
+  .overviewWorkspace .workspaceMain {
+    grid-template-areas:
+      "hero hero"
+      "signals trend"
+      "lower lower";
+  }
+  .overviewWorkspace .workspaceMain > .decisionHero { grid-area: hero; }
+  .overviewWorkspace .workspaceMain > .trendPanel { grid-area: trend; }
+  .overviewWorkspace .workspaceMain > .signalSection { grid-area: signals; }
+  .overviewWorkspace .workspaceMain > .overviewLowerGrid { grid-area: lower; }
+}
+
+@media (max-width: 1100px) {
+  .overviewWorkspace .workspaceMain { grid-template-areas: none; }
+  .overviewWorkspace .workspaceMain > :is(.decisionHero, .trendPanel, .signalSection, .overviewLowerGrid) { grid-area: auto; }
+}
+
+/* Compact canvas pass: use the desktop width for parallel evidence and actions. */
+.topbar {
+  background: rgba(255, 255, 255, .97);
+  border-bottom-color: var(--border-subtle);
+  box-shadow: 0 4px 18px rgba(15, 23, 42, .06);
+}
+.brand { color: var(--text-1); }
+.brand small { color: var(--text-3); }
+.primaryNav a { color: var(--text-3); }
+.primaryNav a:hover { color: var(--text-1); background: var(--surface-3); }
+.primaryNav a[aria-current="page"] { color: var(--accent); background: var(--accent-soft); border-color: var(--accent); }
+.shellActions button, .methodologyLink { color: var(--text-2); }
+.shellActions button:hover, .methodologyLink:hover { color: var(--text-1); background: var(--surface-3); border-color: var(--border-subtle); }
+.methodologyLink span { border-color: #cbd5e1; }
+.mobileMenuButton { color: var(--text-1); background: var(--surface-1); border-color: var(--border-subtle); }
+
+@media (min-width: 1101px) {
+  .container { padding-top: 12px; padding-bottom: 28px; }
+  .workspaceGrid { grid-template-columns: minmax(190px, .16fr) minmax(0, 1fr) minmax(220px, .18fr); gap: 12px; }
+  .workspaceContext, .workspaceActions { top: 70px; gap: 8px; }
+  .workspaceMain { gap: 9px; }
+  .workspacePanel, .panel { padding: 14px; }
+  .summarySurface { padding: 14px; }
+  .sectionBlock { margin-bottom: 8px; }
+  .sectionHeading { margin-bottom: 7px; }
+  .sectionHeading h2 { font-size: 16px; }
+  .overviewHero { min-height: 0; margin-bottom: 10px; }
+  .overviewWorkspace .workspaceMain { grid-template-columns: minmax(0, 1.25fr) minmax(290px, .75fr); gap: 9px; }
+  .overviewWorkspace .workspaceMain > .decisionHero { min-height: 138px; }
+  .overviewLowerGrid { grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(190px, .75fr)); gap: 9px; }
+  .signalSection .signalStack { gap: 9px; }
+  .signalSection .secondarySignalGrid { gap: 9px; }
+  .trendMetricRail { gap: 6px; }
+  .trendMetricRail > div { padding: 8px; }
+  .trendMetricRail strong { font-size: 17px; }
+  .reportsWorkspace .workspaceMain,
+  .marketWorkspace .workspaceMain,
+  .productsWorkspace .workspaceMain,
+  .rankingsWorkspace .workspaceMain,
+  .brandsWorkspace .workspaceMain { gap: 9px; }
+  .reportWorkspaceGrid { gap: 9px; }
+  .reportWorkspaceGrid .panel { min-height: 0; }
+}
+
+@media (max-width: 1100px) and (min-width: 701px) {
+  .container { padding-top: 14px; padding-bottom: 32px; }
+  .workspaceGrid { gap: 10px; }
+  .workspaceMain { gap: 10px; }
+  .workspacePanel, .panel, .summarySurface { padding: 14px; }
+}
+
+@media (max-width: 700px) {
+  .topbar { background: rgba(255, 255, 255, .98); box-shadow: 0 3px 12px rgba(15, 23, 42, .08); }
+  .primaryNav { background: var(--surface-1); }
+  .primaryNav a[aria-current="page"] { color: var(--accent); background: var(--accent-soft); }
+  .container { padding-top: 12px; }
+  .workspacePanel, .panel, .summarySurface { padding: 12px; }
+}

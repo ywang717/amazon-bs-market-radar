@@ -36,6 +36,15 @@ test('workspace CSS defines desktop three-column and mobile action layouts', asy
   assert.doesNotMatch(css, /\.dashboardTrendRail::before/);
 });
 
+test('overview uses the wide canvas instead of reserving a blank hero row', async () => {
+  const css = await readFile(new URL('../app/v2.css', import.meta.url), 'utf8');
+  assert.match(css, /\.overviewWorkspace \.workspaceMain\s*\{[^}]*grid-template-areas:\s*["']hero hero["']\s*["']signals trend["']\s*["']lower lower["']/s);
+  assert.match(css, /\.overviewWorkspace \.workspaceMain > \.decisionHero\s*\{[^}]*grid-area:\s*hero/s);
+  assert.match(css, /\.overviewWorkspace \.workspaceMain > \.signalSection\s*\{[^}]*grid-area:\s*signals/s);
+  assert.match(css, /\.overviewWorkspace \.workspaceMain > \.trendPanel\s*\{[^}]*grid-area:\s*trend/s);
+  assert.match(css, /\.topbar\s*\{[^}]*background:\s*rgba\(255,\s*255,\s*255/s);
+});
+
 test('overview renders one wide-screen metric rail without the legacy duplicate cards', async () => {
   const page = await source('page.tsx');
   assert.doesNotMatch(page, /MetricCard/);
