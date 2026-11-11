@@ -685,6 +685,11 @@ html, body { background: var(--page); color: var(--text-1); }
 .shellActions button:hover, .methodologyLink:hover { color: var(--text-1); background: var(--surface-3); border-color: var(--border-subtle); }
 .methodologyLink span { border-color: #cbd5e1; }
 .mobileMenuButton { color: var(--text-1); background: var(--surface-1); border-color: var(--border-subtle); }
+.rangeDateControls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: end; }
+.rangeDateControls label { display: grid; gap: 5px; color: var(--text-2); font-size: 11px; }
+.rangeDateControls select { min-height: 36px; padding: 0 9px; color: var(--text-1); background: var(--surface-1); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); }
+.rangeDateControls select[aria-invalid="true"] { border-color: var(--negative); }
+.rangeDateError { grid-column: 1 / -1; margin: 0; color: var(--negative); font-size: 11px; }
 
 @media (min-width: 1101px) {
   .container { padding-top: 12px; padding-bottom: 28px; }
@@ -727,4 +732,5 @@ html, body { background: var(--page); color: var(--text-1); }
   .primaryNav a[aria-current="page"] { color: var(--accent); background: var(--accent-soft); }
   .container { padding-top: 12px; }
   .workspacePanel, .panel, .summarySurface { padding: 12px; }
+  .rangeDateControls { grid-template-columns: 1fr; }
 }

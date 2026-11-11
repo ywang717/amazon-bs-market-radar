@@ -41,6 +41,33 @@ test("navigation controls identify the menu and dialog focus lifecycle", () => {
   assert.match(shell, /!panel\.contains\(document\.activeElement\)/);
 });
 
+test("mobile navigation closes with Escape and restores focus", () => {
+  const shell = read("../app/components/ShellNavigation.tsx");
+  assert.match(shell, /menuOpen[\s\S]*event\.key === "Escape"[\s\S]*setMenuOpen\(false\)/);
+  assert.match(shell, /menuButtonRef/);
+});
+
+test("workspace keeps one main landmark and preserves missing-value semantics", () => {
+  const workspace = read("../app/components/WorkspaceShell.tsx");
+  const navigation = read("../app/components/ShellNavigation.tsx");
+  assert.doesNotMatch(workspace, /<main className="workspaceMain"/);
+  assert.doesNotMatch(navigation, /quality\.observationCount \?\? 0|priceCoverage\.percent \?\? 0|ratingCoverage\.percent \?\? 0|reviewsCoverage\.percent \?\? 0|classificationCoverage\?\.percent \?\? 0/);
+});
+
+test("garden controls use the shared light-theme tokens", () => {
+  const css = read("../app/garden/garden.css");
+  assert.doesNotMatch(css, /#182433|#111923|#344154/);
+  assert.match(css, /var\(--surface-1\)/);
+  assert.match(css, /var\(--border-subtle\)/);
+});
+
+test("range controls expose an immediate reversed-date validation state", () => {
+  const range = read("../app/market/RangeControls.tsx");
+  assert.match(range, /开始日期不能晚于结束日期/);
+  assert.match(range, /aria-live="polite"/);
+});
+
+
 test("market context controls are URL-local accessible selects and never use global browser storage", () => {
   const context = read("../app/components/MarketContext.tsx");
   const navigation = read("../app/components/ShellNavigation.tsx");

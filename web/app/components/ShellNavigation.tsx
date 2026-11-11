@@ -47,8 +47,11 @@ export function ShellNavigation() {
   const [activityCache, setActivityCache] = useState<{ key: string; payload: ActivityPayload } | null>(null);
   const dataStatus = dataStatusCache?.key === contextKey ? dataStatusCache.payload : null;
   const activity = activityCache?.key === contextKey ? activityCache.payload : null;
+  const selectedCategory = dataStatus?.categoryRows.find((row) => row.key === context.category);
+  const coverageText = (value: number | undefined) => value === undefined ? "—" : `${value}%`;
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
   const drawerRef = useRef<HTMLElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
@@ -59,6 +62,26 @@ export function ShellNavigation() {
     previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setDrawer(name);
   }
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+        menuButtonRef.current?.focus();
+      }
+    };
+    const onMouseDown = (event: MouseEvent) => {
+      const navigationPanel = document.getElementById("primary-navigation");
+      if (event.target instanceof Node && !navigationPanel?.contains(event.target) && event.target !== menuButtonRef.current) setMenuOpen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("mousedown", onMouseDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("mousedown", onMouseDown);
+    };
+  }, [menuOpen]);
 
   useEffect(() => {
     if (!drawer) return;
@@ -100,7 +123,7 @@ export function ShellNavigation() {
   }, [drawer, dataStatus, activity, context.category, context.segment, contextKey, requestedDate]);
 
   return <>
-    <button className="mobileMenuButton" type="button" aria-label={menuOpen ? "关闭主导航" : "打开主导航"} aria-expanded={menuOpen} aria-controls="primary-navigation" onClick={() => setMenuOpen((value) => !value)}>☰</button>
+    <button ref={menuButtonRef} className="mobileMenuButton" type="button" aria-label={menuOpen ? "关闭主导航" : "打开主导航"} aria-expanded={menuOpen} aria-controls="primary-navigation" onClick={() => setMenuOpen((value) => !value)}>☰</button>
     <nav id="primary-navigation" className={menuOpen ? "primaryNav open" : "primaryNav"} aria-label="主导航">
       {navigation.map(({ href, label }) => {
         const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
@@ -128,13 +151,13 @@ export function ShellNavigation() {
             <div><dt>运行状态</dt><dd><span className="healthDot" />正常</dd></div>
             <div><dt>最近更新</dt><dd>{dataStatus.marketDate}</dd></div>
             <div><dt>完整市场日</dt><dd>{dataStatus.completeMarketDays}</dd></div>
-            <div><dt>Top30 完整度</dt><dd>{dataStatus.categoryRows.find((row) => row.key === context.category)?.quality.observationCount ?? 0} / 30</dd></div>
-            <div><dt>价格覆盖率</dt><dd>{dataStatus.categoryRows.find((row) => row.key === context.category)?.priceCoverage.percent ?? 0}%</dd></div>
-            <div><dt>星级覆盖率</dt><dd>{dataStatus.categoryRows.find((row) => row.key === context.category)?.ratingCoverage.percent ?? 0}%</dd></div>
-            <div><dt>评论数覆盖率</dt><dd>{dataStatus.categoryRows.find((row) => row.key === context.category)?.reviewsCoverage.percent ?? 0}%</dd></div>
-            <div><dt>分类覆盖率</dt><dd>{dataStatus.classificationCoverage?.percent ?? 0}%</dd></div>
-            <div><dt>已验证整机</dt><dd>{dataStatus.classificationCoverage?.verifiedMachines ?? 0}</dd></div>
-            <div><dt>未分类商品</dt><dd>{dataStatus.classificationCoverage?.unknown ?? 0}</dd></div>
+            <div><dt>Top30 完整度</dt><dd>{selectedCategory?.quality.observationCount ?? "—"} / 30</dd></div>
+            <div><dt>价格覆盖率</dt><dd>{coverageText(selectedCategory?.priceCoverage.percent)}</dd></div>
+            <div><dt>星级覆盖率</dt><dd>{coverageText(selectedCategory?.ratingCoverage.percent)}</dd></div>
+            <div><dt>评论数覆盖率</dt><dd>{coverageText(selectedCategory?.reviewsCoverage.percent)}</dd></div>
+            <div><dt>分类覆盖率</dt><dd>{coverageText(dataStatus.classificationCoverage?.percent)}</dd></div>
+            <div><dt>已验证整机</dt><dd>{dataStatus.classificationCoverage?.verifiedMachines ?? "—"}</dd></div>
+            <div><dt>未分类商品</dt><dd>{dataStatus.classificationCoverage?.unknown ?? "—"}</dd></div>
             <div><dt>分析就绪</dt><dd>{dataStatus.completeCategories === 3 ? "是" : "部分"}</dd></div>
             <div><dt>证据充分度</dt><dd>{dataStatus.evidence}</dd></div>
           </dl>}

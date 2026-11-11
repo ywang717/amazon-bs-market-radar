@@ -22,3 +22,9 @@ test('product return paths restore list filters without accepting external redir
 });
 
 test('home research returns preserve context with the same internal-only safety rules',async()=>{const {safeListReturn}=await import('../lib/view-state.ts');assert.equal(safeListReturn('/?date=2026-10-18&category=pressure_washers&segment=all','/products'),'/?date=2026-10-18&category=pressure_washers&segment=all');});
+
+test('watchlist reader ignores malformed browser storage', async () => {
+ const { readWatchlist } = await import('../lib/watchlist.ts');
+ assert.deepEqual(readWatchlist('{bad json'), []);
+ assert.deepEqual(readWatchlist('["B0TEST1234",4,null]'), ['B0TEST1234']);
+});

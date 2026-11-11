@@ -30,7 +30,7 @@ export function WorkspaceShell({
     <MarketContext marketDate={marketDate} validMarketDates={validMarketDates} context={context} page={page} />
     <section className={`workspaceGrid ${className ?? ""}`.trim()} aria-label={`${title}工作区`}>
       <aside className="workspaceContext"><p className="pageEyebrow">{eyebrow ?? '证据优先指挥台'}</p><h1>{title}</h1><p>{description}</p>{evidence && <div className="workspaceEvidence">{evidence}</div>}</aside>
-      <main className="workspaceMain">{children}</main>
+      <div className="workspaceMain">{children}</div>
       <aside className="workspaceActions"><div className="workspaceEvidenceRail">{evidence}</div>{actions && <div className="workspaceActionDock">{actions}</div>}</aside>
     </section>
   </>;
