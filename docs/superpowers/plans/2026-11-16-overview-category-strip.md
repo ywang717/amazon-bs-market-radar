@@ -4,7 +4,7 @@
 
 **Goal:** 在总览页同屏展示高压清洗机、水泵、高压清洗机配件和花园软管四个已监控榜单，同时保留当前主榜单判断和 URL 语义。
 
-**Architecture:** 复用 `loadLiveDashboard` 已返回的全部 `categoryRows`，在现有总览主判断下增加只读摘要卡区域。每张卡片独立序列化目标榜单的 `category`、`segment`、`date`，不把四类合并成新的市场判断。
+**Architecture:** 复用 `loadLiveDashboard` 同一次读取生成的总览专用 `overviewCategoryRows`，在现有总览主判断下增加只读摘要卡区域。每张卡片使用四类共同有效市场日，主榜单链接保留 `category`、`segment`、`date`，花园软管链接进入 Garden 产品监控筛选页，不把四类合并成新的市场判断。
 
 **Tech Stack:** Next.js/React Server Components、现有 `v2.css`、Node 测试脚本、TypeScript。
 
@@ -32,7 +32,7 @@
 - Test: `web/tests/rendered-html.test.mjs` or the existing overview render fixture
 
 **Interfaces:**
-- Consumes: `DashboardView.categoryRows`, `resolveSegmentForCategory`, `serializeMarketContext`
+- Consumes: `DashboardView.overviewCategoryRows`, `resolveSegmentForCategory`, `serializeMarketContext`
 - Produces: `.overviewCategoryGrid` containing four cards for `pressure_washers`, `sump_pumps`, `pressure_washer_accessories`, and `garden_hoses`
 
 - [ ] **Step 1: Write the failing render assertions**
@@ -45,7 +45,7 @@ Run the existing overview render test command from `web/package.json`. Expected 
 
 - [ ] **Step 3: Add the fixed category summary mapping in `web/app/page.tsx`**
 
-Keep `rawCategory` and all current signal calculations unchanged. Derive the four rows from `data.categoryRows`, map each row to a compact summary, and render the grid after `TrendPanel`. Use `resolveSegmentForCategory("overview", row.key)` and `serializeMarketContext` for each card href.
+Keep `rawCategory` and all current signal calculations unchanged. Derive the four rows from the total overview rows, choose their latest shared valid market date, map each row to a compact summary, and render the grid after `TrendPanel`. Use `resolveSegmentForCategory("overview", row.key)` and `serializeMarketContext` for primary categories. Route `garden_hoses` to `/garden/products?categoryKey=garden_hoses` because grouped Garden categories are not main market contexts.
 
 - [ ] **Step 4: Run the focused test and confirm it passes**
 

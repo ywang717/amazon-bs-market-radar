@@ -8,7 +8,7 @@
 
 - 保留当前 URL 中的主榜单、分群和市场日期语义。
 - 保留当前总览的市场判断、趋势、信号和行动入口。
-- 使用已经加载的 `data.categoryRows`，不增加接口或数据库查询。
+- 使用总览专用的 `overviewCategoryRows`，复用同一次数据库读取，不增加接口或数据库查询。
 - 桌面端四列横向展示，窄屏降为两列和单列。
 - 每个榜单卡片显示中文名称、市场日、样本数、Top1、1D 入榜/出榜和数据完整状态，并可进入该榜单总览。
 
@@ -26,7 +26,8 @@
 
 ## 实现边界
 
-- `web/app/page.tsx` 增加固定四榜单键集合和摘要卡渲染。
+- `web/lib/catalog.ts` 与 `web/lib/live-dashboard-data.ts` 增加总览专用的花园软管分类行，保持原有三类主数据集语义不变。
+- `web/app/page.tsx` 增加固定四榜单键集合和摘要卡渲染。四类卡片使用共同有效市场日，花园软管跳转到 Garden 产品监控筛选页。
 - `web/app/v2.css` 增加四榜单网格及 1100px、700px 断点样式。
 - `web/tests/rendered-html.test.mjs` 或相关总览布局测试增加四个标签同时出现的回归断言。
 - 卡片链接继续通过 `serializeMarketContext` 生成 `category`、`segment` 和 `date`。
