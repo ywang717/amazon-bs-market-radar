@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { register } from "node:module";
 import test from "node:test";
-import { categories } from "../lib/catalog.ts";
+import { categories, overviewCategories } from "../lib/catalog.ts";
 
 const workerEnvironment = globalThis.__dashboardWorkerEnvironment ??= {};
 register(`data:text/javascript,export async function resolve(specifier, context, nextResolve) { if (specifier === "cloudflare:workers") return { url: "data:text/javascript,export const env = globalThis.__dashboardWorkerEnvironment", shortCircuit: true }; return nextResolve(specifier, context); }`, import.meta.url);
@@ -9,8 +9,8 @@ register(`data:text/javascript,export async function resolve(specifier, context,
 function dynamicD1Environment(marketDate, { disjointAsins = false, previousDate = "2026-08-12", priceAsString = false, missingCurrent = false, discountedProduct = false, allCategoryMetadata = false, strongSignal = false, stableSignals = false, universeProbe = false } = {}) {
   const dates = [previousDate, marketDate];
   const snapshots = dates.map((market_date) => ({ market_date, observed_at: `${market_date}T09:00:00Z`, complete_category_count: 3 }));
-  const categoryDays = dates.flatMap((market_date) => categories.map((category) => ({ market_date, category_key: category.key, observation_count: 30, complete: 1, missing_ranks_json: "[]" })));
-  const observations = dates.flatMap((market_date) => categories.flatMap((category) => Array.from({ length: 30 }, (_, index) => {
+  const categoryDays = dates.flatMap((market_date) => overviewCategories.map((category) => ({ market_date, category_key: category.key, observation_count: 30, complete: 1, missing_ranks_json: "[]" })));
+  const observations = dates.flatMap((market_date) => overviewCategories.flatMap((category) => Array.from({ length: 30 }, (_, index) => {
     const rank = index + 1;
     const isProbeMachine = universeProbe && category.key === "pressure_washers"
       && rank === (market_date === marketDate ? 1 : 18);
@@ -22,7 +22,7 @@ function dynamicD1Environment(marketDate, { disjointAsins = false, previousDate 
         ? "B000000002"
         : !disjointAsins && category.key === "pressure_washers" && rank === (market_date === marketDate || stableSignals ? 4 : strongSignal ? 26 : 12)
           ? "B123456789"
-          : `${category.key === "pressure_washers" ? "PRE" : category.key === "sump_pumps" ? "SUM" : "ACC"}${disjointAsins ? market_date.replaceAll("-", "") : ""}${String(rank).padStart(7, "0")}`;
+          : `${category.key === "pressure_washers" ? "PRE" : category.key === "sump_pumps" ? "SUM" : category.key === "garden_hoses" ? "GAR" : "ACC"}${disjointAsins ? market_date.replaceAll("-", "") : ""}${String(rank).padStart(7, "0")}`;
     const isDiscounted = discountedProduct && category.key === "pressure_washers" && rank === 1;
     const title = isProbeMachine ? "Machine Universe Probe"
       : isProbeAccessory ? "15 Inch Surface Cleaner"
@@ -331,6 +331,25 @@ test("renders the signal-first market dashboard", async () => {
   assert.doesNotMatch(html, /分析就绪雷达/);
   assert.doesNotMatch(html, /历史数据质量时间轴/);
   assert.doesNotMatch(html, /codex-preview|react-loading-skeleton/i);
+});
+
+test("renders the four monitored category summaries on the overview", async () => {
+  const response = await render("/?category=pressure_washers&segment=machines", dynamicD1Environment("2026-08-13"));
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(html, /class="overviewCategoryGrid"/);
+  for (const label of ["高压清洗机", "污水泵", "高压清洗机配件", "花园软管"]) assert.match(html, new RegExp(label));
+  assert.match(html, /市场日(?: <!-- -->)?2026-08-13/);
+  assert.match(html, /href="\/garden\/products\?categoryKey=garden_hoses&amp;date=2026-08-13"/);
+});
+
+test("uses one shared market date when a monitored category has an incomplete latest day", async () => {
+  const response = await render("/?category=pressure_washers&segment=machines", dynamicD1Environment("2026-08-13", { missingCurrent: true }));
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  const section = html.match(/<section class="sectionBlock overviewCategorySection">([\s\S]*?)<\/section>/)?.[1] ?? "";
+  assert.match(section, /市场日(?: <!-- -->)?2026-08-12/);
+  assert.doesNotMatch(section, /市场日(?: <!-- -->)?2026-08-13/);
 });
 
 test("renders isolated page-local data for all three markets and accessory subsegments", async () => {

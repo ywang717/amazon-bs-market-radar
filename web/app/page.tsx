@@ -1,4 +1,5 @@
 import { loadLiveDashboard } from "@/lib/live-dashboard-data";
+import { compareRankings } from "@/lib/analytics";
 import { buildAnalyticalCategory, buildBrandMovement, buildBrandStructure, buildMarketSignals, buildMarketState, buildProductRows, buildWorthStudyingProducts, formatExactNumber, groupMarketSignals } from "@/lib/ui-intelligence";
 import { ProductIdentity } from "./components/ProductIdentity";
 import { RankDisplay } from "./components/RankDisplay";
@@ -19,6 +20,7 @@ export const metadata: Metadata = { title: "今日市场判断", alternates: { c
 
 const stateLabels = { LOW: "低", MEDIUM: "中等", HIGH: "高" } as const;
 const overviewCategoryKeys = ["pressure_washers", "sump_pumps", "pressure_washer_accessories", "garden_hoses"] as const;
+const overviewCategoryLabels = { pressure_washers: "高压清洗机", sump_pumps: "污水泵", pressure_washer_accessories: "高压清洗机配件", garden_hoses: "花园软管" } as const;
 
 export default async function Home({ searchParams }: { searchParams?: Promise<Record<string, string | string[] | undefined>> }) {
   const query = searchParams ? await searchParams : {};
@@ -50,9 +52,31 @@ export default async function Home({ searchParams }: { searchParams?: Promise<Re
   const rankValues = trendDays.flatMap(({ averageRank }) => averageRank === null ? [] : [averageRank]);
   const rankMin = rankValues.length ? Math.min(...rankValues) : 1;
   const rankMax = rankValues.length ? Math.max(...rankValues) : 10;
-  const overviewCategories = overviewCategoryKeys
-    .map((key) => data.categoryRows.find((row) => row.key === key))
-    .filter((row): row is NonNullable<typeof row> => Boolean(row));
+  const overviewRows = [...data.categoryRows, ...(data.overviewCategoryRows ?? [])];
+  const requestedOverviewDate = typeof query.date === "string" ? query.date : undefined;
+  const sharedMarketDates = overviewCategoryKeys
+    .map((key) => overviewRows.find((row) => row.key === key)?.validMarketDates ?? [])
+    .filter((dates) => dates.length > 0)
+    .reduce<string[]>((shared, dates) => shared.length ? shared.filter((date) => dates.includes(date)) : [...dates], []);
+  const overviewMarketDate = (requestedOverviewDate
+    ? sharedMarketDates.filter((date) => date <= requestedOverviewDate).at(-1)
+    : sharedMarketDates.at(-1)) ?? rawCategory.marketDate;
+  const overviewCategories = overviewCategoryKeys.map((key) => {
+    const row = overviewRows.find((candidate) => candidate.key === key);
+    const history = row?.history ?? [];
+    const currentIndex = history.findIndex(({ marketDate }) => marketDate === overviewMarketDate);
+    const current = currentIndex >= 0 ? history[currentIndex].observations : row?.marketDate === overviewMarketDate ? row.observations : [];
+    const previous = currentIndex > 0 ? history[currentIndex - 1].observations : [];
+    return {
+      key,
+      label: row?.label ?? overviewCategoryLabels[key],
+      marketDate: overviewMarketDate,
+      observations: current,
+      comparison: currentIndex > 0 ? compareRankings(previous, current) : null,
+      complete: Boolean(row && currentIndex >= 0 && row.validMarketDates.includes(overviewMarketDate) && current.length === 30),
+      available: Boolean(row && currentIndex >= 0),
+    };
+  });
   const marketSummary = !category.comparison.ready
     ? "当前市场日已载入，尚缺少可验证的上一市场日比较。"
     : marketState.volatility === "HIGH"
@@ -86,15 +110,17 @@ export default async function Home({ searchParams }: { searchParams?: Promise<Re
       <div className="overviewCategoryGrid">
         {overviewCategories.map((row) => {
           const leader = row.observations.find(({ rank }) => rank === 1);
-          const status = row.categoryDayPresent === false ? "暂无数据" : row.quality.complete ? "完整" : "部分数据";
-          const href = `/?${serializeMarketContext({ marketplace: context.marketplace, category: row.key, segment: resolveSegmentForCategory("overview", row.key) }, { date: row.marketDate })}`;
+          const status = !row.available ? "暂无数据" : row.complete ? "完整" : "部分数据";
+          const href = row.key === "garden_hoses"
+            ? `/garden/products?categoryKey=garden_hoses&date=${row.marketDate}`
+            : `/?${serializeMarketContext({ marketplace: context.marketplace, category: row.key, segment: resolveSegmentForCategory("overview", row.key) }, { date: row.marketDate })}`;
           return <article className="summarySurface overviewCategoryCard" key={row.key}>
             <div className="overviewCategoryHeader"><h3>{row.label}</h3><span className={status === "完整" ? "categoryStatusGood" : "categoryStatusWarning"}>{status}</span></div>
             <p className="overviewCategoryDate">市场日 {row.marketDate || "—"}</p>
             <dl className="structureList">
               <div><dt>榜单记录</dt><dd>{row.observations.length || "—"}</dd></div>
               <div><dt>Top1</dt><dd className="overviewCategoryLeader">{leader?.title ?? "—"}</dd></div>
-              <div><dt>1D 入榜 / 出榜</dt><dd>{row.comparison.ready ? `${row.comparison.entries ?? "—"} / ${row.comparison.exits ?? "—"}` : "—"}</dd></div>
+              <div><dt>1D 入榜 / 出榜</dt><dd>{row.comparison?.ready ? `${row.comparison.entries ?? "—"} / ${row.comparison.exits ?? "—"}` : "—"}</dd></div>
             </dl>
             <a className="surfaceLink" href={href} target="_top">进入榜单 →</a>
           </article>;

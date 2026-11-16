@@ -96,6 +96,23 @@ test("uses the newest complete D1 market day instead of the seed snapshot", asyn
   assert.equal((await store.listProductMetadata()).length, 1);
 });
 
+test("keeps grouped Garden Hoses in overview rows without changing primary category rows", async () => {
+  const store = completeStore(["2026-08-12", "2026-08-13"]);
+  const garden = { key: "garden_hoses", short: "花园软管" };
+  for (const marketDate of ["2026-08-12", "2026-08-13"]) {
+    store.categoryDays.push({ market_date: marketDate, category_key: garden.key, observation_count: 30, complete: 1, missing_ranks_json: "[]" });
+    store.observations.push(...Array.from({ length: 30 }, (_, index) => observation(marketDate, garden, index + 1)));
+  }
+
+  const data = await loadLiveDashboard({ store });
+  const gardenRow = data.overviewCategoryRows.find(({ key }) => key === "garden_hoses");
+
+  assert.equal(data.categoryRows.length, categories.length);
+  assert.equal(data.overviewCategoryRows.length, categories.length + 1);
+  assert.equal(gardenRow.marketDate, "2026-08-13");
+  assert.equal(gardenRow.observations.length, 30);
+});
+
 test("keeps analysis on the latest valid category day when a newer snapshot is incomplete", async () => {
   const store = completeStore(["2026-08-12", "2026-08-13"]);
   store.observations = store.observations.filter((row) => !(row.market_date === "2026-08-13" && row.category_key === "sump_pumps" && row.rank === 30));

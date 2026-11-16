@@ -1,10 +1,21 @@
 import { compareRankings, evidenceLevel, fieldCoverage, validateCategory, type Observation } from "./analytics.ts";
-import { categories, categoryByKey, type CategoryKey } from "./catalog.ts";
+import { categories, categoryByKey, overviewCategories, type CategoryKey } from "./catalog.ts";
 import type { DashboardStore, ObservationRow } from "./dashboard-store.ts";
 import type { getSeedDashboard } from "./dashboard-data.ts";
 import { filterAnalyticalMarket, resolveMarketDate, type MarketContext } from "./market-context.ts";
 import type { ProductMetadata, ProductType } from "./product-metadata.ts";
 import { previousValidMarketDate, selectValidCategoryDays } from "./valid-market-days.ts";
+
+type DashboardCategoryRow = ReturnType<typeof getSeedDashboard>["categoryRows"][number] & {
+  marketDate: string;
+  validMarketDates: string[];
+  latestSnapshotObservationCount: number;
+  latestSnapshotComplete: boolean;
+  categoryDayPresent?: boolean;
+  previousObservations?: Observation[];
+  completeMarketDays?: number;
+  history?: Array<{ marketDate: string; observations: Observation[] }>;
+};
 
 export type DashboardView = Omit<ReturnType<typeof getSeedDashboard>, "source" | "previousComparableDate" | "qualityHistory" | "categoryRows" | "productMetadata" | "evidence"> & {
   source: "d1" | "seed_fallback";
@@ -13,16 +24,8 @@ export type DashboardView = Omit<ReturnType<typeof getSeedDashboard>, "source" |
   qualityHistory: ReadonlyArray<{ date: string; status: "complete" | "partial"; label: string }>;
   evidence: "有限" | "可用" | "充分";
   productMetadata: ProductMetadata[];
-  categoryRows: Array<ReturnType<typeof getSeedDashboard>["categoryRows"][number] & {
-    marketDate: string;
-    validMarketDates: string[];
-    latestSnapshotObservationCount: number;
-    latestSnapshotComplete: boolean;
-    categoryDayPresent?: boolean;
-    previousObservations?: Observation[];
-    completeMarketDays?: number;
-    history?: Array<{ marketDate: string; observations: Observation[] }>;
-  }>;
+  categoryRows: DashboardCategoryRow[];
+  overviewCategoryRows: DashboardCategoryRow[];
 };
 
 export class EmptyDashboardStoreError extends Error {}
@@ -136,16 +139,11 @@ export async function loadVerifiedDashboardFromStore(store: DashboardStore, opti
     const day = categoryDayFor(marketDate, categoryKey);
     return Boolean(day && isComplete(observationsFor(observations, marketDate, categoryKey), day.complete === 1));
   };
-  const validDatesByCategory = new Map(categories.map((category) => [
-    category.key,
-    selectValidCategoryDays({ categoryKey: category.key, categoryDays, observations }),
-  ]));
-
   const orderedSnapshotDates = snapshots
     .map(({ market_date }) => market_date)
     .toSorted((left, right) => left.localeCompare(right));
-  const categoryRows = categories.map((category) => {
-    const validDates = validDatesByCategory.get(category.key)!;
+  const buildCategoryRow = (category: (typeof overviewCategories)[number]) => {
+    const validDates = selectValidCategoryDays({ categoryKey: category.key, categoryDays, observations });
     const marketDate = options.marketDate
       ? resolveMarketDate(options.marketDate, validDates).marketDate ?? snapshot.market_date
       : options.preferLatestSnapshot ? snapshot.market_date : validDates.at(-1) ?? snapshot.market_date;
@@ -179,7 +177,9 @@ export async function loadVerifiedDashboardFromStore(store: DashboardStore, opti
       completeMarketDays: history.length,
       history,
     };
-  });
+  };
+  const categoryRows = categories.map(buildCategoryRow);
+  const overviewCategoryRows = overviewCategories.map(buildCategoryRow);
   const baselineDates = categoryRows.map((row) => row.comparison.baselineDate);
   const previousComparableDate = baselineDates.length > 0
     && baselineDates.every((date) => date !== null && date === baselineDates[0])
@@ -200,6 +200,7 @@ export async function loadVerifiedDashboardFromStore(store: DashboardStore, opti
     latestSnapshotDate: snapshot.market_date,
     observedAt: (() => { const d = new Date(snapshot.observed_at); return Number.isNaN(d.getTime()) ? snapshot.observed_at : `${new Intl.DateTimeFormat("zh-CN", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).format(d)} (Pacific Time)`; })(),
     categoryRows,
+    overviewCategoryRows,
     qualityHistory,
     totalObservations: categoryRows.reduce((sum, row) => sum + row.observations.length, 0),
     completeCategories: categoryRows.filter((row) => row.quality.complete).length,
@@ -233,6 +234,7 @@ export async function loadLiveDashboard(options: { store?: DashboardStore; marke
         latestSnapshotComplete: row.quality.complete,
         completeMarketDays: row.history.length,
       })),
+      overviewCategoryRows: [],
     };
   }
 }
