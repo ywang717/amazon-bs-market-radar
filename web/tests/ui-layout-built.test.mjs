@@ -59,3 +59,10 @@ test("overview category grid has responsive wide, medium, and narrow layouts", a
   assert.match(css, /@media\s*\(max-width:\s*1100px\)[\s\S]*\.overviewCategoryGrid\s*\{[^}]*grid-template-columns:\s*repeat\(2,/s);
   assert.match(css, /@media\s*\(max-width:\s*700px\)[\s\S]*\.overviewCategoryGrid\s*\{[^}]*grid-template-columns:\s*1fr/s);
 });
+
+test("market context exposes the grouped Garden Hoses entry", async () => {
+  const context = await source("app/components/MarketContext.tsx");
+  assert.match(context, /garden_hoses/);
+  assert.match(context, /\/garden\/products/);
+  assert.match(context, /categoryKey: "garden_hoses"/);
+});

@@ -320,6 +320,7 @@ test("renders the signal-first market dashboard", async () => {
   assert.match(html, /<button class="statusAction"[^>]*>.*数据状态<\/button>/);
   assert.match(html, /Amazon 美国站畅销榜公开页面/);
   assert.match(html, /高压清洗机/);
+  assert.match(html, /<option value="garden_hoses">花园软管<\/option>/);
   assert.match(html, /今日需要关注|市场动态/);
   assert.match(html, />High<|优先信号/);
   assert.match(html, /新入榜/);
