@@ -42,3 +42,20 @@ test("garden pages expose the shared command and timeline layout", async () => {
   assert.match(browser, /gardenTimelinePanel/);
   assert.match(css, /\.gardenCommandGrid/);
 });
+
+test("overview exposes the four monitored category summaries", async () => {
+  const page = await source("app/page.tsx");
+  assert.match(page, /overviewCategoryGrid/);
+  assert.match(page, /pressure_washers/);
+  assert.match(page, /sump_pumps/);
+  assert.match(page, /pressure_washer_accessories/);
+  assert.match(page, /garden_hoses/);
+  assert.match(page, /serializeMarketContext/);
+});
+
+test("overview category grid has responsive wide, medium, and narrow layouts", async () => {
+  const css = await source("app/v2.css");
+  assert.match(css, /\.overviewCategoryGrid\s*\{[^}]*grid-template-columns:\s*repeat\(4,/s);
+  assert.match(css, /@media\s*\(max-width:\s*1100px\)[\s\S]*\.overviewCategoryGrid\s*\{[^}]*grid-template-columns:\s*repeat\(2,/s);
+  assert.match(css, /@media\s*\(max-width:\s*700px\)[\s\S]*\.overviewCategoryGrid\s*\{[^}]*grid-template-columns:\s*1fr/s);
+});
