@@ -9,13 +9,13 @@ export async function GET(request: Request) {
   try {
     const requestedDate = new URL(request.url).searchParams.get("date") ?? undefined;
     const { dashboard, rawObservationCount, analyticalObservations } = await loadAnalyticalOverview(parsed.context, { marketDate: requestedDate });
-    const selectedCategory = dashboard.categoryRows.find(({ key }) => key === parsed.context.category)!;
+    const selectedCategory = dashboard.overviewCategoryRows.find(({ key }) => key === parsed.context.category)!;
     const classificationCoverage = buildClassificationCoverage(selectedCategory.observations, dashboard.productMetadata);
     const analyticalCategory = buildAnalyticalCategory(selectedCategory, dashboard.productMetadata, parsed.context);
     const marketSignals = buildMarketSignals({ categoryRows: [analyticalCategory], productMetadata: dashboard.productMetadata });
     const publicDashboard = {
-      ...Object.fromEntries(Object.entries(dashboard).filter(([key]) => key !== "source" && key !== "categoryRows" && key !== "productMetadata")),
-      categoryRows: dashboard.categoryRows.map((row) => Object.fromEntries(
+      ...Object.fromEntries(Object.entries(dashboard).filter(([key]) => key !== "source" && key !== "categoryRows" && key !== "productMetadata" && key !== "overviewCategoryRows")),
+      categoryRows: (parsed.context.category === "garden_hoses" ? dashboard.overviewCategoryRows : dashboard.categoryRows).map((row) => Object.fromEntries(
         Object.entries(row).filter(([key]) => key !== "categoryDayPresent"),
       )),
     };

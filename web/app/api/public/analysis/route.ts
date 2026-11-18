@@ -1,4 +1,4 @@
-import { categories } from "@/lib/catalog";
+import { overviewCategories } from "@/lib/catalog";
 import { ensureSchema, getD1 } from "@/lib/d1";
 import { validateMarketContext } from "@/lib/market-context";
 
@@ -11,7 +11,7 @@ export async function GET(request: Request) {
   const segment = url.searchParams.get("segment");
   const date = url.searchParams.get("date");
   if (kind && kind !== "daily" && kind !== "weekly") return Response.json({ error: "invalid_kind" }, { status: 400 });
-  if (category && !categories.some(({ key }) => key === category)) return Response.json({ error: "invalid_category" }, { status: 400 });
+  if (category && !overviewCategories.some(({ key }) => key === category)) return Response.json({ error: "invalid_category" }, { status: 400 });
   if (segment && (!category || !validateMarketContext({ marketplace: "US", category, segment }).ok)) return Response.json({ error: "unsupported_market_context" }, { status: 400 });
   if (date && !marketDate.test(date)) return Response.json({ error: "invalid_date" }, { status: 400 });
   try {

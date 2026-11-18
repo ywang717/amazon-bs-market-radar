@@ -16,7 +16,7 @@ export default async function ProductsPage({ searchParams }: { searchParams?: Pr
   const { context } = resolvePageMarketContext("products", query);
   const labels = marketContextLabels(context);
   const data = await loadLiveDashboard({ marketDate: typeof query.date === "string" ? query.date : undefined });
-  const rawCategory = data.categoryRows.find((row) => row.key === context.category)!;
+  const rawCategory = data.overviewCategoryRows.find((row) => row.key === context.category)!;
   const category = buildAnalyticalCategory(rawCategory, data.productMetadata, context);
   const rows = buildProductRows({ observations: category.observations, comparison: category.comparison, metadata: data.productMetadata, history: category.history });
 

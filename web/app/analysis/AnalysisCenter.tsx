@@ -2,12 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { validateAnalysisReport, isSafeAnalysisReportKey, type AnalysisReport } from "@/lib/analysis-report-contract";
-import { categories } from "@/lib/catalog";
+import { overviewCategories } from "@/lib/catalog";
 import { marketContextLabels, serializeMarketContext, type MarketContext } from "@/lib/market-context";
 
 type ReportListRow = Pick<AnalysisReport, "key" | "marketDate" | "categoryKey" | "segmentKey" | "generatedAt" | "generatorVersion"> & { report_kind: "daily" | "weekly" };
 
-const labelFor = (categoryKey: string | null) => categoryKey ? categories.find(({ key }) => key === categoryKey)?.label ?? "未知榜单" : "跨榜单总览";
+const labelFor = (categoryKey: string | null) => categoryKey ? overviewCategories.find(({ key }) => key === categoryKey)?.label ?? "未知榜单" : "跨榜单总览";
 
 function ReportBody({ report, context }: { report: AnalysisReport; context: MarketContext }) {
   const labels = marketContextLabels(context);

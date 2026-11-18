@@ -1,7 +1,7 @@
 import { RetryPage } from "../components/RetryPage";
 import Link from "next/link";
 import { evidenceLevel } from "@/lib/analytics";
-import { categories, categoryByKey, type CategoryKey } from "@/lib/catalog";
+import { categories, categoryByKey, overviewCategories, type CategoryKey } from "@/lib/catalog";
 import {
   buildLiveSellerIntelligence,
   isSafeSellerIntelligenceKey,
@@ -43,7 +43,7 @@ export function parseArchiveProfile(value: string): SellerProfile {
 }
 
 export function parseCategoryKey(value: string): CategoryKey | null {
-  return categories.some((category) => category.key === value) ? value as CategoryKey : null;
+  return overviewCategories.some((category) => category.key === value) ? value as CategoryKey : null;
 }
 
 export function parseDate(value: string) {

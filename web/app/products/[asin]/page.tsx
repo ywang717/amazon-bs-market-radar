@@ -41,7 +41,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
   const productMetadata = (dashboard.productMetadata as ProductMetadata[]).find((row) => row.asin === current.asin) ?? null;
   const hasMetadata = productMetadata !== null;
   if (category.key !== context.category || (hasMetadata && filterAnalyticalMarket([current], dashboard.productMetadata as ProductMetadata[], context).length === 0)) notFound();
-  const rawCategory = dashboard.categoryRows.find((row) => row.key === context.category)!;
+  const rawCategory = dashboard.overviewCategoryRows.find((row) => row.key === context.category)!;
   const analyticalCategory = buildAnalyticalCategory(rawCategory, dashboard.productMetadata, context);
   const analyticalHistory = analyticalCategory.history ?? [];
   const reliableHistory = hasMetadata && dashboard.metadataAvailable
@@ -59,7 +59,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
   const delta = timelineStatus.delta;
 
   return <>
-    <MarketContext marketDate={marketDate} validMarketDates={dashboard.categoryRows.find((row) => row.key === context.category)?.validMarketDates} context={context} page="product_detail" />
+    <MarketContext marketDate={marketDate} validMarketDates={dashboard.overviewCategoryRows.find((row) => row.key === context.category)?.validMarketDates} context={context} page="product_detail" />
     {result.source === "seed_fallback" && <p className="sourceNotice" role="status">实时数据暂不可用，当前展示已验证回退数据。</p>}
     <header className="productDetailHeader">
       <ProductIdentity asin={current.asin} title={current.title} type={productMetadata?.productType ?? "unknown"} brand={productMetadata?.normalizedBrand ?? productMetadata?.rawBrand ?? null} />

@@ -1,4 +1,4 @@
-import { categories, type CategoryKey } from "./catalog.ts";
+import { categories, overviewCategories, type CatalogCategory, type CategoryKey } from "./catalog.ts";
 import { compareRankings, evidenceLevel, fieldCoverage, validateCategory } from "./analytics.ts";
 import { qualityHistory, verifiedHistory, verifiedSeed } from "./seed-data.ts";
 
@@ -10,12 +10,12 @@ export function getSeedDashboard(requestedMarketDate?: string) {
   const selectedHistory = verifiedHistory.slice(0, selectedIndex + 1);
   const baselineSnapshot = selectedHistory.at(-2);
   const baselineDate: string | null = baselineSnapshot?.market_date ?? null;
-  const categoryRows = categories.map((category) => {
+  const buildCategoryRow = (category: CatalogCategory) => {
     const observations = selectedSnapshot[category.key] ?? [];
     const history = selectedHistory.map((snapshot) => ({
       marketDate: snapshot.market_date,
       observations: snapshot[category.key] ?? [],
-    }));
+    })).filter(({ observations }) => observations.length > 0);
     return {
       ...category,
       observations,
@@ -28,11 +28,14 @@ export function getSeedDashboard(requestedMarketDate?: string) {
       previousObservations: baselineSnapshot?.[category.key] ?? [],
       history,
     };
-  });
+  };
+  const categoryRows = categories.map(buildCategoryRow);
+  const overviewCategoryRows = [...categoryRows, ...overviewCategories.slice(categories.length).map(buildCategoryRow)];
   return {
     marketDate: selectedSnapshot.market_date,
     observedAt: (() => { const d = new Date(selectedSnapshot.observed_at); return Number.isNaN(d.getTime()) ? selectedSnapshot.observed_at : `${new Intl.DateTimeFormat("zh-CN", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).format(d)} (Pacific Time)`; })(),
     categoryRows,
+    overviewCategoryRows,
     qualityHistory,
     totalObservations: categoryRows.reduce((sum, row) => sum + row.observations.length, 0),
     completeCategories: categoryRows.filter((row) => row.quality.complete).length,

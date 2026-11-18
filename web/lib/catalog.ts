@@ -31,5 +31,5 @@ export const overviewCategories = [
 ];
 
 export const categoryByKey = Object.fromEntries(
-  categories.map((category) => [category.key, category]),
+  overviewCategories.map((category) => [category.key, category]),
 ) as Record<CategoryKey, CatalogCategory>;

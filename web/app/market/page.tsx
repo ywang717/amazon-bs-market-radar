@@ -39,7 +39,7 @@ export default async function MarketPage({ searchParams }: { searchParams?: Prom
   const { context } = resolvePageMarketContext("market", query);
   const labels = marketContextLabels(context);
   const data = await loadLiveDashboard({ marketDate: typeof query.date === "string" ? query.date : undefined });
-  const raw = data.categoryRows.find((row) => row.key === context.category)!;
+  const raw = data.overviewCategoryRows.find((row) => row.key === context.category)!;
   const category = buildAnalyticalCategory(raw, data.productMetadata, context);
   const history = (category.history ?? []).toSorted((a, b) => a.marketDate.localeCompare(b.marketDate));
   const analysisMode = query.analysis_mode === "compare" || query.analysis_mode === "range" ? String(query.analysis_mode) : "single";

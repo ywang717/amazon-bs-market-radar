@@ -14,7 +14,7 @@ export default async function DataStatusPage({ searchParams }: { searchParams?: 
   const { context } = resolvePageMarketContext("data_status", query);
   const labels = marketContextLabels(context);
   const data = await loadLiveDashboard({ marketDate: typeof query.date === "string" ? query.date : undefined });
-  const rawCategory = data.categoryRows.find((row) => row.key === context.category)!;
+  const rawCategory = data.overviewCategoryRows.find((row) => row.key === context.category)!;
   const category = buildAnalyticalCategory(rawCategory, data.productMetadata, context);
   const ready = rawCategory.quality.complete;
   const latestSnapshotComplete = rawCategory.latestSnapshotComplete;

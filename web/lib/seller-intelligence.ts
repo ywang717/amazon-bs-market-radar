@@ -1,5 +1,5 @@
 import { type Observation } from "./analytics.ts";
-import { categories, categoryByKey, type CategoryKey } from "./catalog.ts";
+import { categories, categoryByKey, overviewCategories, type CategoryKey } from "./catalog.ts";
 import { loadVerifiedDashboardFromStore, type DashboardView } from "./live-dashboard-data.ts";
 import { isValidMarketDate } from "./public-validation.ts";
 import { readExplicitSpecificationsForCategory, readExplicitSpecificationsForProduct } from "./product-specs.ts";
@@ -39,7 +39,7 @@ function isProfile(value: string | null): value is SellerProfile {
 }
 
 function isCategory(value: string | null): value is CategoryKey {
-  return Boolean(value && categories.some((category) => category.key === value));
+  return Boolean(value && overviewCategories.some((category) => category.key === value));
 }
 
 function safeListKey(value: string) {
@@ -371,7 +371,7 @@ export async function buildLiveSellerIntelligence(
   options: { profile: SellerProfile; categoryKey: CategoryKey | null; context?: MarketContext },
 ): Promise<SellerIntelligenceReport> {
   const categoryRows = options.categoryKey
-    ? data.categoryRows.filter((row) => row.key === options.categoryKey)
+    ? (options.categoryKey === "garden_hoses" ? data.overviewCategoryRows : data.categoryRows).filter((row) => row.key === options.categoryKey)
     : data.categoryRows;
   const rows = options.context
     ? categoryRows.map((row) => buildAnalyticalCategory(row, data.productMetadata ?? [], options.context!))

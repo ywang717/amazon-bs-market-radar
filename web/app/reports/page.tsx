@@ -23,7 +23,7 @@ export default async function ReportsPage({ searchParams }: { searchParams?: Pro
   const { context } = resolvePageMarketContext("reports", query);
   const labels = marketContextLabels(context);
   const data = await loadLiveDashboard({ marketDate: typeof query.date === "string" ? query.date : undefined });
-  const category = data.categoryRows.find((row) => row.key === context.category)!;
+  const category = data.overviewCategoryRows.find((row) => row.key === context.category)!;
   const analytical = buildAnalyticalCategory(category, data.productMetadata, context);
   const signals = mergeProductSignals(buildMarketSignals({ categoryRows: [analytical], productMetadata: data.productMetadata }));
   const high = signals.filter(({ level }) => level === "high");

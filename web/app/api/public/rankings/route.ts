@@ -1,8 +1,8 @@
-import type { CategoryKey } from "@/lib/catalog";
+import { categories, type CategoryKey } from "@/lib/catalog";
 import { ensureSchema, getD1 } from "@/lib/d1";
 import { createD1DashboardStore } from "@/lib/dashboard-store";
 import { loadLiveDashboard } from "@/lib/live-dashboard-data";
-import { createMarketContextResolver, productionMarketContextResolver, resolvePublicMarketQuery } from "@/lib/market-context";
+import { createMarketContextResolver, resolvePublicMarketQuery } from "@/lib/market-context";
 import { isValidMarketDate } from "@/lib/public-validation";
 import { compareRankings, validateCategory } from "@/lib/analytics";
 import { previousValidMarketDate, selectValidCategoryDays } from "@/lib/valid-market-days";
@@ -25,7 +25,7 @@ export async function GET(request: Request) {
   let date = url.searchParams.get("date");
   if (date !== null && !isValidMarketDate(date)) return json({ error: "invalid_date" }, { status: 400 });
 
-  if (!date && productionMarketContextResolver.enabled.some(({ categoryKey }) => categoryKey === category)) {
+  if (!date && categories.some(({ key }) => key === category)) {
     const dashboard = await loadLiveDashboard({ preferLatestSnapshot: true });
     const row = dashboard.categoryRows.find(({ key }) => key === category)!;
     if (dashboard.source === "d1" && row.categoryDayPresent !== true) {

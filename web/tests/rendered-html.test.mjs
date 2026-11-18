@@ -341,7 +341,21 @@ test("renders the four monitored category summaries on the overview", async () =
   assert.match(html, /class="overviewCategoryGrid"/);
   for (const label of ["高压清洗机", "污水泵", "高压清洗机配件", "花园软管"]) assert.match(html, new RegExp(label));
   assert.match(html, /市场日(?: <!-- -->)?2026-08-13/);
-  assert.match(html, /href="\/garden\/products\?categoryKey=garden_hoses&amp;date=2026-08-13"/);
+  assert.match(html, /href="\/\?date=2026-08-13&amp;category=garden_hoses&amp;segment=all"/);
+});
+
+test("serves Garden Hoses through the main market pages and product drill-down", async () => {
+  const env = dynamicD1Environment("2026-08-13");
+  for (const path of ["/", "/market", "/rankings", "/products", "/brands", "/reports", "/analysis", "/insights", "/products/GAR0000001"]) {
+    const response = await render(`${path}?category=garden_hoses&segment=all&date=2026-08-12`, env);
+    assert.equal(response.status, 200, path);
+    const html = await response.text();
+    assert.ok(/<option value="garden_hoses" selected="">花园软管<\/option>/.test(html), path);
+    assert.ok(html.includes("Aug 12, 2026"), path);
+    if (["/rankings", "/products", "/products/GAR0000001"].includes(path)) {
+      assert.ok(html.includes("花园软管 1"), path);
+    }
+  }
 });
 
 test("uses one shared market date when a monitored category has an incomplete latest day", async () => {

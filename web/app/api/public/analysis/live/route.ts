@@ -18,14 +18,14 @@ export async function GET(request: Request) {
   try {
     const dashboard = await loadLiveDashboard({ marketDate: url.searchParams.get("date") ?? undefined });
     const context: MarketContext | null = validatedContext?.ok ? validatedContext.context as MarketContext : null;
-    const categoryRows = context
-      ? dashboard.categoryRows
-        .filter((row) => row.key === context.category)
-        .map((row) => buildAnalyticalCategory(row, dashboard.productMetadata, context))
-      : dashboard.categoryRows;
+    const scopedRows = category ? dashboard.overviewCategoryRows.filter((row) => row.key === category) : dashboard.categoryRows;
+    const categoryRows = context ? scopedRows.map((row) => buildAnalyticalCategory(row, dashboard.productMetadata, context)) : scopedRows;
     const selectedMarketDate = categoryRows[0]?.marketDate ?? dashboard.marketDate;
+    const completeMarketDays = category === "garden_hoses"
+      ? categoryRows[0]?.completeMarketDays ?? 0
+      : dashboard.completeMarketDays;
     const report = await buildLiveAnalysisReport(
-      { ...dashboard, marketDate: selectedMarketDate, categoryRows },
+      { ...dashboard, marketDate: selectedMarketDate, categoryRows, completeMarketDays },
       { reportKind: kind, categoryKey: category as CategoryKey | null, segmentKey: context?.segment ?? null },
     );
     return Response.json(report, { headers: { "cache-control": "public, max-age=300" } });

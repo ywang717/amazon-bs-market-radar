@@ -28,7 +28,7 @@ export default async function Home({ searchParams }: { searchParams?: Promise<Re
   const labels = marketContextLabels(context);
   const requestedDate = typeof query.date === "string" ? query.date : undefined;
   const data = await loadLiveDashboard({ marketDate: requestedDate });
-  const rawCategory = data.categoryRows.find((row) => row.key === context.category)!;
+  const rawCategory = data.overviewCategoryRows.find((row) => row.key === context.category)!;
   const category = buildAnalyticalCategory(rawCategory, data.productMetadata, context);
   const signals = buildMarketSignals({ categoryRows: [category], productMetadata: data.productMetadata });
   const signalGroups = groupMarketSignals(signals);
@@ -52,14 +52,13 @@ export default async function Home({ searchParams }: { searchParams?: Promise<Re
   const rankValues = trendDays.flatMap(({ averageRank }) => averageRank === null ? [] : [averageRank]);
   const rankMin = rankValues.length ? Math.min(...rankValues) : 1;
   const rankMax = rankValues.length ? Math.max(...rankValues) : 10;
-  const overviewRows = [...data.categoryRows, ...(data.overviewCategoryRows ?? [])];
-  const requestedOverviewDate = typeof query.date === "string" ? query.date : undefined;
+  const overviewRows = data.overviewCategoryRows;
   const sharedMarketDates = overviewCategoryKeys
     .map((key) => overviewRows.find((row) => row.key === key)?.validMarketDates ?? [])
     .filter((dates) => dates.length > 0)
-    .reduce<string[]>((shared, dates) => shared.length ? shared.filter((date) => dates.includes(date)) : [...dates], []);
-  const overviewMarketDate = (requestedOverviewDate
-    ? sharedMarketDates.filter((date) => date <= requestedOverviewDate).at(-1)
+    .reduce<string[] | null>((shared, dates) => shared === null ? dates : shared.filter((date) => dates.includes(date)), null) ?? [];
+  const overviewMarketDate = (requestedDate
+    ? sharedMarketDates.filter((date) => date <= requestedDate).at(-1)
     : sharedMarketDates.at(-1)) ?? rawCategory.marketDate;
   const overviewCategories = overviewCategoryKeys.map((key) => {
     const row = overviewRows.find((candidate) => candidate.key === key);
@@ -78,7 +77,7 @@ export default async function Home({ searchParams }: { searchParams?: Promise<Re
     };
   });
   const marketSummary = !category.comparison.ready
-    ? "当前市场日已载入，尚缺少可验证的上一市场日比较。"
+    ? (rawCategory.observations.length ? "当前市场日已载入，尚缺少可验证的上一市场日比较。" : "当前市场日暂无此榜单的可用数据。")
     : marketState.volatility === "HIGH"
       ? `今天${labels.segment}市场波动较高，发现 ${highSignals} 个高优先级信号、${watchSignals} 个观察项和 ${signalGroups.activity.length} 条普通动态。`
     : highSignals || watchSignals
@@ -111,9 +110,7 @@ export default async function Home({ searchParams }: { searchParams?: Promise<Re
         {overviewCategories.map((row) => {
           const leader = row.observations.find(({ rank }) => rank === 1);
           const status = !row.available ? "暂无数据" : row.complete ? "完整" : "部分数据";
-          const href = row.key === "garden_hoses"
-            ? `/garden/products?categoryKey=garden_hoses&date=${row.marketDate}`
-            : `/?${serializeMarketContext({ marketplace: context.marketplace, category: row.key, segment: resolveSegmentForCategory("overview", row.key) }, { date: row.marketDate })}`;
+          const href = `/?${serializeMarketContext({ marketplace: context.marketplace, category: row.key, segment: resolveSegmentForCategory("overview", row.key) }, { date: row.marketDate })}`;
           return <article className="summarySurface overviewCategoryCard" key={row.key}>
             <div className="overviewCategoryHeader"><h3>{row.label}</h3><span className={status === "完整" ? "categoryStatusGood" : "categoryStatusWarning"}>{status}</span></div>
             <p className="overviewCategoryDate">市场日 {row.marketDate || "—"}</p>

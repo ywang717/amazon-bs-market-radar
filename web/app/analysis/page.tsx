@@ -21,7 +21,7 @@ export default async function AnalysisPage({
   const labels = marketContextLabels(context);
   const state = { ...parseAnalysisSearchParams(resolvedSearchParams), categoryKey: context.category };
   const data = await loadLiveDashboard({ marketDate: typeof resolvedSearchParams.date === "string" ? resolvedSearchParams.date : undefined });
-  const category = data.categoryRows.find((row) => row.key === context.category)!;
+  const category = data.overviewCategoryRows.find((row) => row.key === context.category)!;
   const sellerWorkspace = typeof resolvedSearchParams.workspace === "string" || Array.isArray(resolvedSearchParams.workspace);
   const modeHref = (params: Record<string, string> = {}) => `/analysis?${serializeMarketContext(context, { date: category.marketDate, ...params })}`;
   return (

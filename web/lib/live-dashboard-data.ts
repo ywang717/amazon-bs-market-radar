@@ -17,7 +17,7 @@ type DashboardCategoryRow = ReturnType<typeof getSeedDashboard>["categoryRows"][
   history?: Array<{ marketDate: string; observations: Observation[] }>;
 };
 
-export type DashboardView = Omit<ReturnType<typeof getSeedDashboard>, "source" | "previousComparableDate" | "qualityHistory" | "categoryRows" | "productMetadata" | "evidence"> & {
+export type DashboardView = Omit<ReturnType<typeof getSeedDashboard>, "source" | "previousComparableDate" | "qualityHistory" | "categoryRows" | "overviewCategoryRows" | "productMetadata" | "evidence"> & {
   source: "d1" | "seed_fallback";
   latestSnapshotDate: string;
   previousComparableDate: string | null;
@@ -71,7 +71,7 @@ function isComplete(rows: Observation[], markedComplete: boolean) {
 }
 
 function buildProductView(rows: ObservationRow[]): ProductView {
-  const categoryIndex = new Map(categories.map((category, index) => [category.key, index]));
+  const categoryIndex = new Map(overviewCategories.map((category, index) => [category.key, index]));
   const history = rows
     .toSorted((left, right) => left.market_date.localeCompare(right.market_date)
       || categoryIndex.get(left.category_key)! - categoryIndex.get(right.category_key)!
@@ -179,7 +179,7 @@ export async function loadVerifiedDashboardFromStore(store: DashboardStore, opti
     };
   };
   const categoryRows = categories.map(buildCategoryRow);
-  const overviewCategoryRows = overviewCategories.map(buildCategoryRow);
+  const overviewCategoryRows = [...categoryRows, ...overviewCategories.slice(categories.length).map(buildCategoryRow)];
   const baselineDates = categoryRows.map((row) => row.comparison.baselineDate);
   const previousComparableDate = baselineDates.length > 0
     && baselineDates.every((date) => date !== null && date === baselineDates[0])
@@ -222,19 +222,20 @@ export async function loadLiveDashboard(options: { store?: DashboardStore; marke
   } catch {
     const { getSeedDashboard } = await import("./dashboard-data.ts");
     const seed = getSeedDashboard(options.marketDate);
+    const withMarketDates = (row: (typeof seed.categoryRows)[number]): DashboardCategoryRow => ({
+      ...row,
+      marketDate: seed.marketDate,
+      validMarketDates: row.history.map(({ marketDate }) => marketDate),
+      latestSnapshotObservationCount: row.observations.length,
+      latestSnapshotComplete: row.quality.complete,
+      completeMarketDays: row.history.length,
+    });
     return {
       ...seed,
       evidence: seed.evidence as DashboardView["evidence"],
       latestSnapshotDate: seed.marketDate,
-      categoryRows: seed.categoryRows.map((row) => ({
-        ...row,
-        marketDate: seed.marketDate,
-        validMarketDates: row.history.map(({ marketDate }) => marketDate),
-        latestSnapshotObservationCount: row.observations.length,
-        latestSnapshotComplete: row.quality.complete,
-        completeMarketDays: row.history.length,
-      })),
-      overviewCategoryRows: [],
+      categoryRows: seed.categoryRows.map(withMarketDates),
+      overviewCategoryRows: seed.overviewCategoryRows.map(withMarketDates),
     };
   }
 }
@@ -245,7 +246,7 @@ export async function loadAnalyticalOverview(context: MarketContext, options: { 
     loadVerifiedDashboardFromStore(store, { marketDate: options.marketDate }),
     store.listProductMetadata(),
   ]);
-  const selectedCategory = dashboard.categoryRows.find(({ key }) => key === context.category)!;
+  const selectedCategory = dashboard.overviewCategoryRows.find(({ key }) => key === context.category)!;
   if (!selectedCategory.categoryDayPresent || !selectedCategory.quality.complete) {
     throw new EmptyDashboardStoreError("Selected category day is unavailable for analysis");
   }
@@ -272,7 +273,8 @@ export async function loadLiveProduct(asin: string, options: { store?: Dashboard
       store.listProductMetadata(),
     ]);
     if (snapshots.length === 0) throw new EmptyDashboardStoreError("Dashboard store is empty");
-    const validDates = new Set(categories.flatMap((category) =>
+    const supportedCategories = options.context?.category === "garden_hoses" ? overviewCategories : categories;
+    const validDates = new Set(supportedCategories.flatMap((category) =>
       selectValidCategoryDays({ categoryKey: category.key, categoryDays, observations: allObservations })
         .map((marketDate) => `${marketDate}|${category.key}`),
     ));

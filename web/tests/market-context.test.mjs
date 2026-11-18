@@ -94,11 +94,12 @@ test("rejects an unsupported category segment combination", () => {
   });
 });
 
-test("defines one authoritative config for all three Amazon nodes and their canonical segments", () => {
+test("defines one authoritative config for all four Amazon nodes and their canonical segments", () => {
   assert.deepEqual(Object.fromEntries(Object.entries(MARKET_CONFIG).map(([key, value]) => [key, value.amazonNode])), {
     pressure_washers: "552856",
     sump_pumps: "680335011",
     pressure_washer_accessories: "3023451",
+    garden_hoses: "553966",
   });
   assert.deepEqual(MARKET_CONFIG.pressure_washers.segments.map(({ key }) => key), ["all", "machines", "electric", "gas", "cordless"]);
   assert.deepEqual(MARKET_CONFIG.pressure_washer_accessories.segments.map(({ key }) => key), ["all", "surface_cleaners", "guns", "hoses", "nozzles", "other"]);
