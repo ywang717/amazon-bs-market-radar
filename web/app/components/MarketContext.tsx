@@ -26,7 +26,11 @@ export function MarketContext({ marketDate, validMarketDates = [marketDate], con
     const target = page === "product_detail" && categoryChanged ? "/products" : pathname;
     if (target !== pathname) params.delete("returnTo");
     const query = serializeMarketContext(next, params);
-    router.push(`${target}?${query}`, { scroll: false });
+    if (categoryChanged) {
+      window.location.assign(`${target}?${query}`);
+      return;
+    }
+    router.push(`${pathname}?${query}`, { scroll: false });
     window.dispatchEvent(new CustomEvent("market-radar:navigation", { detail: { search: query } }));
   }
 
