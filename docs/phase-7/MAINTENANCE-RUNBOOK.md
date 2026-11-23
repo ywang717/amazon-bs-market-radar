@@ -12,7 +12,7 @@
 
 ### 日常、周报与计划
 
-- `DailyAuto`：仅采集公开可见 Amazon Best Sellers 页面，目标为每类目全局 Top 30；不登录、不绕过验证码或访问限制。零观察、没有任何完整类目、登录/CAPTCHA/Robot Check、类目异常或排名不连续时失败停止。若部分类目完整，自动流程会登记部分回执、导入已观察类目、只生成这些类目的报告，并以 `SUCCESS_WITH_WARNINGS` 标记缺失类目。
+- `DailyAuto`：仅采集公开可见 Amazon Best Sellers 页面，目标为每类目全局 Top 30；不登录、不绕过验证码或访问限制。零观察、四个主榜单任一缺失、登录/CAPTCHA/Robot Check、类目异常或排名不连续时失败停止。四个主榜单为 `pressure_washers`、`sump_pumps`、`pressure_washer_accessories` 和 `garden_hoses`。只要四个主榜单完整，其余榜单不完整时仍会登记部分回执、导入已观察类目、只生成完整类目的报告，并以 `SUCCESS_WITH_WARNINGS` 标记缺失类目。
 - `DailyImport`：必须提供 JSON 快照路径，且 `market_date` 必须是真实日期并与指定日期一致。快照会先安全复制到标准路径，遇到不同内容冲突即失败并保留原文件。
 - 每日处理的顺序是：登记回执、验证回执、已验证快照导入、完整类目日报、备份、备份验证、健康审计。任何步骤失败都会返回 `FAILED` 并停止后续步骤。
 - `Weekly` 可通过 `-SkipEmail` 生成但不投递周报。`-SkipEmail` 不会跳过其它日常门槛。
@@ -86,11 +86,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\postgres\Test-Loca
 - `best-sellers-collection-status.json`：最新采集状态和安全的控制字段。
 - `price-completeness-diagnostic.json`：经过脱敏的尝试摘要、价格证据和安全失败原因码。
 
-如果三次尝试全部失败且没有可用的完整类目，`CompletenessStatus` 为 `FAILED`，`DailyAuto` 会在采集后停止。若存在至少一个完整类目，采集器会另外写入 `PartialSnapshotPath`，编排器将其安全提升为当日快照并保留 `CompleteCategories`，缺失类目写为空数组。保留状态和诊断工件供调查；不得把部分快照当成本次全量成功。
+如果三次尝试全部失败且四个主榜单未全部完整，`CompletenessStatus` 为 `FAILED`，`DailyAuto` 会在采集后停止。若四个主榜单完整而其它榜单缺失，采集器会另外写入 `PartialSnapshotPath`，编排器将其安全提升为当日快照并保留 `CompleteCategories`，缺失类目写为空数组。保留状态和诊断工件供调查；不得把部分快照当成本次全量成功。
 
 ## 当前榜单发布、优惠字段与入库
 
-当前交易日的完整快照仍要求每个启用类目均有唯一 ASIN 的全局排名 1–30。`INCOMPLETE` 但包含至少一个完整类目的采集结果允许通过自动流程的隔离导入策略，登记 `PARTIAL_NOT_ANALYSIS_ELIGIBLE` 回执，导入完整类目并将缺失类目保留为空；日报只覆盖完整类目，摘要明确列出缺失类目并返回 `SUCCESS_WITH_WARNINGS`。`FAILED`、零观察、没有完整类目、缺失控制工件或回执验证失败时，不能继续导入或发布。
+当前交易日的完整快照仍要求每个启用类目均有唯一 ASIN 的全局排名 1–30。`INCOMPLETE` 但四个主榜单均完整的采集结果允许通过自动流程的隔离导入策略，登记 `PARTIAL_NOT_ANALYSIS_ELIGIBLE` 回执，导入完整类目并将缺失类目保留为空；日报只覆盖完整类目，摘要明确列出缺失类目并返回 `SUCCESS_WITH_WARNINGS`。`FAILED`、零观察、任一主榜单缺失、缺失控制工件或回执验证失败时，不能继续导入或发布。
 
 公开优惠字段的含义必须按三态解释：`has_discount=true` 表示公开商品详情页已核实存在优惠，`false` 表示已核实无优惠，`null`（报告中显示“等待核验”）表示公开页面无法核验。这一未知状态不是“无优惠”，`discounts=[]` 也不把未知改写为无优惠。优惠核验只使用公开页面；遇到登录、验证码、拒绝访问或页面不可用时停止核验，不登录、不绕过，并仅保留已脱敏的结构化原因。
 

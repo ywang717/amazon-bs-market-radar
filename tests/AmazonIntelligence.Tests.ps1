@@ -74,6 +74,7 @@ Describe 'Phase 7 maintenance runbook' {
         $runbook | Should Match 'SUCCESS_WITH_WARNINGS'
         $runbook | Should Match 'AllowIncomplete'
         $runbook | Should Match 'PARTIAL_NOT_ANALYSIS_ELIGIBLE'
+        $runbook | Should Match 'garden_hoses'
         $runbook | Should Match ([regex]::Escape($top30Pattern))
         $runbook | Should Match ([regex]::Escape($discountUnknownPattern))
         $runbook | Should Match 'Test-BestSellersCaptureReceipt\.ps1'

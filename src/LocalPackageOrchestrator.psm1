@@ -39,6 +39,15 @@ $script:LocalPackageCollectorFailureReasons = @(
     'UNSAFE_DIAGNOSTIC_REDACTED'
 )
 
+# These four market feeds are the primary daily contract. Other enabled feeds
+# may be absent from a partial capture and remain eligible for later recovery.
+$script:LocalPackageRequiredDailyCategoryKeys = @(
+    'pressure_washers',
+    'sump_pumps',
+    'pressure_washer_accessories',
+    'garden_hoses'
+)
+
 function ConvertFrom-LocalPackageBase64 {
     param([Parameter(Mandatory = $true)][string]$Value)
     [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($Value))
@@ -606,6 +615,11 @@ function Invoke-LocalPackageMode {
                     if ($unknownCompleteCategoryKeys.Count -gt 0) {
                         Set-LocalPackageStepFailed -Steps $summary.steps -Name 'Collect'
                         throw ('Collector reported unsupported complete categories: ' + ($unknownCompleteCategoryKeys -join ', ') + '.')
+                    }
+                    $missingRequiredCategoryKeys = @($script:LocalPackageRequiredDailyCategoryKeys | Where-Object { $completeCategoryKeys -notcontains $_ })
+                    if ($missingRequiredCategoryKeys.Count -gt 0) {
+                        Set-LocalPackageStepFailed -Steps $summary.steps -Name 'Collect'
+                        throw ('Collector did not complete required daily categories: ' + ($missingRequiredCategoryKeys -join ', ') + '; receipt, reports, backup, and email were not started.')
                     }
                     $importedPartial = Copy-LocalPackageImportedSnapshot -ProjectRoot $ProjectRoot -SnapshotPath $partialPath -RequestedMarketDate $MarketDate
                     $canonicalPath = $importedPartial.SnapshotPath

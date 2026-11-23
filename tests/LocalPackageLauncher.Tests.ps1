@@ -3,7 +3,7 @@ $windowsBatLauncherAvailable = $env:OS -eq 'Windows_NT' -and -not [string]::IsNu
 
 # Provide only the categories needed by each isolated report protocol fixture.
 function Initialize-TestLauncherRegistry {
-    param([string]$Root, [switch]$IncludeGarden)
+    param([string]$Root, [switch]$IncludeGarden, [switch]$IncludePrimaryGardenHose)
     $configRoot = Join-Path $Root 'config'
     New-Item -ItemType Directory -Path $configRoot -Force | Out-Null
     $registry = @{ categories = @(
@@ -12,6 +12,7 @@ function Initialize-TestLauncherRegistry {
         @{ category_key='pressure_washer_accessories'; enabled=$true }
     ) }
     if ($IncludeGarden) { $registry.categories += @{ category_key='garden_gardening'; enabled=$true; group_key='patio_lawn_garden' } }
+    if ($IncludePrimaryGardenHose) { $registry.categories += @{ category_key='garden_hoses'; enabled=$true; group_key='patio_lawn_garden' } }
     [IO.File]::WriteAllText((Join-Path $configRoot 'category-registry.json'),($registry | ConvertTo-Json -Depth 5),(New-Object Text.UTF8Encoding($false)))
 }
 
@@ -217,20 +218,20 @@ Describe 'Local package daily orchestration' {
 
     It 'imports observed categories when the collector returns a partial snapshot' {
         $sandboxRoot = Join-Path $TestDrive 'partial-import-project'
-        Initialize-TestLauncherRegistry -Root $sandboxRoot -IncludeGarden
+        Initialize-TestLauncherRegistry -Root $sandboxRoot -IncludeGarden -IncludePrimaryGardenHose
         $partialPath = Join-Path $sandboxRoot 'var\amazon-bestsellers\2026-08-11\partial-captures\capture.json'
         $canonicalPath = Join-Path $sandboxRoot 'var\amazon-bestsellers\2026-08-11\amazon-bestsellers.json'
         New-Item -ItemType Directory -Path (Split-Path -Parent $partialPath) -Force | Out-Null
-        [IO.File]::WriteAllText($partialPath, '{"market_date":"2026-08-11","pressure_washers":[{}],"sump_pumps":[{}],"pressure_washer_accessories":[],"garden_gardening":[{}]}', (New-Object Text.UTF8Encoding($false)))
+        [IO.File]::WriteAllText($partialPath, '{"market_date":"2026-08-11","pressure_washers":[{}],"sump_pumps":[{}],"pressure_washer_accessories":[{}],"garden_gardening":[],"garden_hoses":[{}]}', (New-Object Text.UTF8Encoding($false)))
         $calls = New-Object System.Collections.ArrayList
         $runner = {
             param([string]$Step, [string]$ScriptPath, [hashtable]$Arguments)
             [void]$calls.Add([pscustomobject]@{ Step = $Step; ScriptPath = $ScriptPath; Arguments = $Arguments })
             $result = switch ($Step) {
-                'Collect' { [pscustomobject]@{ Status = 'INCOMPLETE'; TotalObservations = 3; SnapshotPath = $null; PartialSnapshotPath = $partialPath; CompleteCategories = @('pressure_washers','sump_pumps','garden_gardening'); CompletenessStatus = 'FAILED'; FailureReasons = @('CATEGORY_NOT_COMPLETE') } }
+                'Collect' { [pscustomobject]@{ Status = 'INCOMPLETE'; TotalObservations = 4; SnapshotPath = $null; PartialSnapshotPath = $partialPath; CompleteCategories = @('pressure_washers','sump_pumps','pressure_washer_accessories','garden_hoses'); CompletenessStatus = 'FAILED'; FailureReasons = @('CATEGORY_NOT_COMPLETE') } }
                 'VerifyReceipt' { [pscustomobject]@{ valid = $true } }
                 'ImportSnapshot' { [pscustomobject]@{ Status = 'IMPORTED_VERIFIED_SNAPSHOT' } }
-                'DailyReports' { [pscustomobject]@{ Reports = @('one','two'); EmailDelivery = [pscustomobject]@{ Status = 'SKIPPED_BY_REQUEST' } } }
+                'DailyReports' { [pscustomobject]@{ Reports = @('one','two','three'); EmailDelivery = [pscustomobject]@{ Status = 'SKIPPED_BY_REQUEST' } } }
                 'GardenDailyReports' { [pscustomobject]@{ Reports = @('garden') } }
                 'Backup' { [pscustomobject]@{ Status = 'BACKED_UP'; BackupPath = (Join-Path $sandboxRoot '.local\postgres-backups\test.dump') } }
                 'VerifyBackup' { [pscustomobject]@{ Status = 'VERIFIED' } }
@@ -247,10 +248,34 @@ Describe 'Local package daily orchestration' {
         (Test-Path -LiteralPath $canonicalPath -PathType Leaf) | Should Be $true
         ($calls | Where-Object Step -eq 'RegisterReceipt').Arguments.AllowIncomplete | Should Be $true
         ($calls | Where-Object Step -eq 'ImportSnapshot').Arguments.AllowIncomplete | Should Be $true
-        @((($calls | Where-Object Step -eq 'DailyReports').Arguments.CategoryKeys)) | Should Be @('pressure_washers','sump_pumps')
-        @((($calls | Where-Object Step -eq 'GardenDailyReports').Arguments.CategoryKeys)) | Should Be @('garden_gardening')
+        @((($calls | Where-Object Step -eq 'DailyReports').Arguments.CategoryKeys)) | Should Be @('pressure_washers','sump_pumps','pressure_washer_accessories')
+        @((($calls | Where-Object Step -eq 'GardenDailyReports').Arguments.CategoryKeys)) | Should Be @('garden_hoses')
         $summary.artifacts.partial_snapshot_path | Should Be $partialPath
-        @($summary.artifacts.missing_categories) | Should Be @('pressure_washer_accessories')
+        @($summary.artifacts.missing_categories) | Should Be @('garden_gardening')
+    }
+
+    It 'stops partial import when a required primary category is missing' {
+        $sandboxRoot = Join-Path $TestDrive 'partial-missing-primary-project'
+        Initialize-TestLauncherRegistry -Root $sandboxRoot -IncludePrimaryGardenHose
+        $partialPath = Join-Path $sandboxRoot 'var\amazon-bestsellers\2026-08-11\partial-captures\capture.json'
+        New-Item -ItemType Directory -Path (Split-Path -Parent $partialPath) -Force | Out-Null
+        [IO.File]::WriteAllText($partialPath, '{"market_date":"2026-08-11","pressure_washers":[{}],"sump_pumps":[{}],"pressure_washer_accessories":[{}],"garden_hoses":[]}', (New-Object Text.UTF8Encoding($false)))
+        $calls = New-Object System.Collections.ArrayList
+        $runner = {
+            param([string]$Step, [string]$ScriptPath, [hashtable]$Arguments)
+            [void]$calls.Add($Step)
+            if ($Step -eq 'Collect') {
+                return [pscustomobject]@{ ExitCode = 20; Result = [pscustomobject]@{ Status = 'INCOMPLETE'; TotalObservations = 3; PartialSnapshotPath = $partialPath; CompleteCategories = @('pressure_washers','sump_pumps','pressure_washer_accessories'); CompletenessStatus = 'FAILED'; FailureReasons = @('CATEGORY_NOT_COMPLETE') } }
+            }
+            throw 'later gate must not run when a primary category is missing'
+        }.GetNewClosure()
+
+        $summary = Invoke-LocalPackageMode -Mode DailyAuto -MarketDate '2026-08-11' -ProjectRoot $sandboxRoot -StepRunner $runner
+
+        $summary.status | Should Be 'FAILED'
+        @($calls) | Should Be @('Collect')
+        $summary.error | Should Match 'garden_hoses'
+        $summary.artifacts.snapshot_path | Should BeNullOrEmpty
     }
 
     It 'sanitizes a thrown collector exception before it reaches the daily failure summary' {
