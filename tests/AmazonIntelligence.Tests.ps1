@@ -65,21 +65,15 @@ Describe 'Category-independent configuration' {
 }
 
 Describe 'Phase 7 maintenance runbook' {
-    It 'documents COMPLETE-only publication, discount unknowns, receipt-gated import, and no-email reports' {
+    It 'documents partial import warnings, discount unknowns, receipt-gated import, and no-email reports' {
         $runbook = Get-Content (Join-Path $projectRoot 'docs\phase-7\MAINTENANCE-RUNBOOK.md') -Raw -Encoding UTF8
         $decodeUtf8Pattern = { param([string]$Value) [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($Value)) }
-        $completeOnlyPattern = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('57K+56Gu55qEIGBDT01QTEVURWA='))
         $top30Pattern = & $decodeUtf8Pattern '5o6S5ZCNIDHigJMzMA=='
         $discountUnknownPattern = & $decodeUtf8Pattern '5pyq55+l54q25oCB5LiN5piv4oCc5peg5LyY5oOg4oCd'
         $skipEmailPattern = & $decodeUtf8Pattern '5b+F6aG75pi+5byP5Lyg5YWlIGAtU2tpcEVtYWlsYA=='
-        # WinPS 5.1 parses UTF-8 no-BOM source through the active ANSI code page, corrupting inline Chinese literals.
-        $legacySourcePattern = [Text.Encoding]::Default.GetString([Convert]::FromBase64String('57K+56Gu55qEIGBDT01QTEVURWA='))
-
-        if ($legacySourcePattern -cne $completeOnlyPattern) {
-            $legacySourcePattern | Should Not Be $completeOnlyPattern
-            $runbook | Should Not Match ([regex]::Escape($legacySourcePattern))
-        }
-        $runbook | Should Match ([regex]::Escape($completeOnlyPattern))
+        $runbook | Should Match 'SUCCESS_WITH_WARNINGS'
+        $runbook | Should Match 'AllowIncomplete'
+        $runbook | Should Match 'PARTIAL_NOT_ANALYSIS_ELIGIBLE'
         $runbook | Should Match ([regex]::Escape($top30Pattern))
         $runbook | Should Match ([regex]::Escape($discountUnknownPattern))
         $runbook | Should Match 'Test-BestSellersCaptureReceipt\.ps1'
@@ -1322,6 +1316,24 @@ Describe 'Best Sellers PostgreSQL import' {
         $calls.metadata_build_count | Should Be 0
         $calls.postgres_start_count | Should Be 0
         $calls.postgres_import_count | Should Be 0
+    }
+
+    It 'imports a partial receipt when incomplete authorization is explicitly enabled' {
+        $fixture = New-VerifiedImportFixture -Name 'partial-allowed' -Complete $false
+        $partialSnapshot = Get-Content -LiteralPath $fixture.snapshot_path -Raw -Encoding UTF8 | ConvertFrom-Json
+        $partialSnapshot.pressure_washers = @($partialSnapshot.pressure_washers) + [pscustomobject]@{ rank = 30; asin = 'B000000030'; title = 'Fixture Pressure Washer 30'; price = $null; rating = $null; reviews = $null }
+        [IO.File]::WriteAllText($fixture.snapshot_path, ($partialSnapshot | ConvertTo-Json -Depth 8), (New-Object Text.UTF8Encoding($false)))
+        $partialReceipt = New-BestSellersCaptureReceipt -SnapshotPath $fixture.snapshot_path -SourceConfigPath $script:legacyFixture.SourceConfigPath
+        Write-BestSellersCaptureReceipt -Receipt $partialReceipt -Path $fixture.receipt_path | Out-Null
+        $calls = [pscustomobject]@{ metadata_build_count = 0; postgres_start_count = 0; postgres_import_count = 0; postgres_import_artifact_path = $null }
+        $runner = Join-Path $projectRoot 'scripts\Import-VerifiedBestSellersSnapshot.ps1'
+
+        $result = & $runner -SnapshotPath $fixture.snapshot_path -ReceiptPath $fixture.receipt_path -AllowIncomplete -TestHooks (New-VerifiedImportTestHooks -Calls $calls) | ConvertFrom-Json
+
+        $result.Status | Should Be 'IMPORTED_VERIFIED_SNAPSHOT'
+        $calls.metadata_build_count | Should Be 1
+        $calls.postgres_import_count | Should Be 1
+        $result.SnapshotPath | Should Be (Resolve-Path -LiteralPath $fixture.snapshot_path).Path
     }
 
     It 'rejects a receipt without verified source metadata before metadata or PostgreSQL work' {

@@ -185,12 +185,19 @@ function Resolve-BestSellersAuthorizedSnapshot {
         [Parameter(Mandatory = $true)][string]$SnapshotPath,
         [Parameter(Mandatory = $true)][string]$ReceiptPath,
         [string]$CategoryKey,
+        [switch]$AllowIncomplete,
         [string]$RegistryPath = (Join-Path (Split-Path -Parent $PSScriptRoot) 'config\category-registry.json')
     )
 
     $verification = Test-BestSellersCaptureReceipt -ReceiptPath $ReceiptPath -RegistryPath $RegistryPath
     if (-not [string]::IsNullOrWhiteSpace($CategoryKey)) {
         if (-not (@($verification.complete_categories) -ccontains $CategoryKey)) { throw 'Selected category must be complete in the verified capture.' }
+    }
+    elseif ($AllowIncomplete) {
+        if ([string]$verification.receipt_status -ne 'PARTIAL_NOT_ANALYSIS_ELIGIBLE' -or [bool]$verification.complete -or -not [bool]$verification.receipt_source_metadata_verified) {
+            throw 'Incomplete capture must be PARTIAL_NOT_ANALYSIS_ELIGIBLE with verified source metadata.'
+        }
+        if (@($verification.complete_categories).Count -eq 0) { throw 'Incomplete capture must contain at least one complete category.' }
     }
     elseif ([string]$verification.receipt_status -ne 'COMPLETE_VALIDATED' -or -not [bool]$verification.complete -or -not [bool]$verification.receipt_source_metadata_verified) {
         throw 'Capture receipt must be COMPLETE_VALIDATED with verified source metadata.'

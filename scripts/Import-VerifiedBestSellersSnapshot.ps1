@@ -3,6 +3,7 @@ param(
     [string]$ReceiptPath,
     [string]$SourceConfigPath,
     [string]$PostgresSettingsPath,
+    [switch]$AllowIncomplete,
     [hashtable]$TestHooks
 )
 
@@ -14,7 +15,7 @@ if ([string]::IsNullOrWhiteSpace($SourceConfigPath)) { $SourceConfigPath = Join-
 if ([string]::IsNullOrWhiteSpace($PostgresSettingsPath)) { $PostgresSettingsPath = Join-Path $projectRoot '.local\postgres-settings.json' }
 
 Import-Module (Join-Path $projectRoot 'src\BestSellersCaptureReceipt.psm1') -Force
-$authorizedSnapshot = Resolve-BestSellersAuthorizedSnapshot -SnapshotPath $SnapshotPath -ReceiptPath $ReceiptPath
+$authorizedSnapshot = Resolve-BestSellersAuthorizedSnapshot -SnapshotPath $SnapshotPath -ReceiptPath $ReceiptPath -AllowIncomplete:$AllowIncomplete
 
 Import-Module (Join-Path $projectRoot 'src\BestSellersDataSemantics.psm1') -Force
 Import-Module (Join-Path $projectRoot 'src\BestSellersPostgres.psm1') -Force

@@ -215,6 +215,44 @@ Describe 'Local package daily orchestration' {
         $summary.artifacts.backup_path | Should BeNullOrEmpty
     }
 
+    It 'imports observed categories when the collector returns a partial snapshot' {
+        $sandboxRoot = Join-Path $TestDrive 'partial-import-project'
+        Initialize-TestLauncherRegistry -Root $sandboxRoot -IncludeGarden
+        $partialPath = Join-Path $sandboxRoot 'var\amazon-bestsellers\2026-08-11\partial-captures\capture.json'
+        $canonicalPath = Join-Path $sandboxRoot 'var\amazon-bestsellers\2026-08-11\amazon-bestsellers.json'
+        New-Item -ItemType Directory -Path (Split-Path -Parent $partialPath) -Force | Out-Null
+        [IO.File]::WriteAllText($partialPath, '{"market_date":"2026-08-11","pressure_washers":[{}],"sump_pumps":[{}],"pressure_washer_accessories":[],"garden_gardening":[{}]}', (New-Object Text.UTF8Encoding($false)))
+        $calls = New-Object System.Collections.ArrayList
+        $runner = {
+            param([string]$Step, [string]$ScriptPath, [hashtable]$Arguments)
+            [void]$calls.Add([pscustomobject]@{ Step = $Step; ScriptPath = $ScriptPath; Arguments = $Arguments })
+            $result = switch ($Step) {
+                'Collect' { [pscustomobject]@{ Status = 'INCOMPLETE'; TotalObservations = 3; SnapshotPath = $null; PartialSnapshotPath = $partialPath; CompleteCategories = @('pressure_washers','sump_pumps','garden_gardening'); CompletenessStatus = 'FAILED'; FailureReasons = @('CATEGORY_NOT_COMPLETE') } }
+                'VerifyReceipt' { [pscustomobject]@{ valid = $true } }
+                'ImportSnapshot' { [pscustomobject]@{ Status = 'IMPORTED_VERIFIED_SNAPSHOT' } }
+                'DailyReports' { [pscustomobject]@{ Reports = @('one','two'); EmailDelivery = [pscustomobject]@{ Status = 'SKIPPED_BY_REQUEST' } } }
+                'GardenDailyReports' { [pscustomobject]@{ Reports = @('garden') } }
+                'Backup' { [pscustomobject]@{ Status = 'BACKED_UP'; BackupPath = (Join-Path $sandboxRoot '.local\postgres-backups\test.dump') } }
+                'VerifyBackup' { [pscustomobject]@{ Status = 'VERIFIED' } }
+                'Health' { [pscustomobject]@{ Status = 'HEALTHY' } }
+                default { [pscustomobject]@{ Status = 'OK' } }
+            }
+            [pscustomobject]@{ ExitCode = if ($Step -eq 'Collect') { 20 } else { 0 }; Result = $result }
+        }.GetNewClosure()
+
+        $summary = Invoke-LocalPackageMode -Mode DailyAuto -MarketDate '2026-08-11' -SkipEmail -ProjectRoot $sandboxRoot -StepRunner $runner
+
+        $summary.status | Should Be 'SUCCESS_WITH_WARNINGS'
+        @($calls | ForEach-Object Step) | Should Be @('Collect','RegisterReceipt','VerifyReceipt','ImportSnapshot','DailyReports','GardenDailyReports','Backup','VerifyBackup','Health')
+        (Test-Path -LiteralPath $canonicalPath -PathType Leaf) | Should Be $true
+        ($calls | Where-Object Step -eq 'RegisterReceipt').Arguments.AllowIncomplete | Should Be $true
+        ($calls | Where-Object Step -eq 'ImportSnapshot').Arguments.AllowIncomplete | Should Be $true
+        @((($calls | Where-Object Step -eq 'DailyReports').Arguments.CategoryKeys)) | Should Be @('pressure_washers','sump_pumps')
+        @((($calls | Where-Object Step -eq 'GardenDailyReports').Arguments.CategoryKeys)) | Should Be @('garden_gardening')
+        $summary.artifacts.partial_snapshot_path | Should Be $partialPath
+        @($summary.artifacts.missing_categories) | Should Be @('pressure_washer_accessories')
+    }
+
     It 'sanitizes a thrown collector exception before it reaches the daily failure summary' {
         $sandboxRoot = Join-Path $TestDrive 'throwing-collector-project'
         $calls = New-Object System.Collections.ArrayList

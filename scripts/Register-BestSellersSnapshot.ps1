@@ -2,7 +2,8 @@ param(
     [Parameter(Mandatory = $true)][string]$SnapshotPath,
     [string]$SourceConfigPath,
     [string]$OutputPath,
-    [string]$RegistryPath
+    [string]$RegistryPath,
+    [switch]$AllowIncomplete
 )
 
 $ErrorActionPreference = 'Stop'
@@ -13,7 +14,7 @@ Import-Module (Join-Path $projectRoot 'src\BestSellersAnalysis.psm1') -Force
 Import-Module (Join-Path $projectRoot 'src\BestSellersCaptureReceipt.psm1') -Force
 if ([string]::IsNullOrWhiteSpace($OutputPath)) { $OutputPath = Join-Path (Split-Path -Parent (Resolve-Path -LiteralPath $SnapshotPath).Path) 'best-sellers-capture-receipt.json' }
 if (Test-Path -LiteralPath $OutputPath -PathType Leaf) {
-    $verified=Resolve-BestSellersAuthorizedSnapshot -SnapshotPath $SnapshotPath -ReceiptPath $OutputPath -RegistryPath $RegistryPath
+    $verified=Resolve-BestSellersAuthorizedSnapshot -SnapshotPath $SnapshotPath -ReceiptPath $OutputPath -RegistryPath $RegistryPath -AllowIncomplete:$AllowIncomplete
     $existing=Get-Content -LiteralPath $OutputPath -Raw -Encoding UTF8 | ConvertFrom-Json
     [pscustomobject]@{Status=$existing.status;MarketDate=$existing.market_date;SourceMetadataVerified=$existing.source_metadata_verified;SnapshotSha256=$verified.snapshot_sha256;ReceiptPath=$OutputPath} | ConvertTo-Json -Depth 6
     return

@@ -12,9 +12,9 @@
 
 ### 日常、周报与计划
 
-- `DailyAuto`：仅采集公开可见 Amazon Best Sellers 页面，目标为每类目全局 Top 30；不登录、不绕过验证码或访问限制。零观察、登录/CAPTCHA/Robot Check、类目异常或排名不连续时失败停止，自动流程不会继续到回执、导入、三份报告、备份或邮件。
+- `DailyAuto`：仅采集公开可见 Amazon Best Sellers 页面，目标为每类目全局 Top 30；不登录、不绕过验证码或访问限制。零观察、没有任何完整类目、登录/CAPTCHA/Robot Check、类目异常或排名不连续时失败停止。若部分类目完整，自动流程会登记部分回执、导入已观察类目、只生成这些类目的报告，并以 `SUCCESS_WITH_WARNINGS` 标记缺失类目。
 - `DailyImport`：必须提供 JSON 快照路径，且 `market_date` 必须是真实日期并与指定日期一致。快照会先安全复制到标准路径，遇到不同内容冲突即失败并保留原文件。
-- 每日完整处理的顺序是：登记回执、验证回执、已验证快照导入、三份日报、备份、备份验证、健康审计。任何步骤失败都会返回 `FAILED` 并停止后续步骤。
+- 每日处理的顺序是：登记回执、验证回执、已验证快照导入、完整类目日报、备份、备份验证、健康审计。任何步骤失败都会返回 `FAILED` 并停止后续步骤。
 - `Weekly` 可通过 `-SkipEmail` 生成但不投递周报。`-SkipEmail` 不会跳过其它日常门槛。
 - `RegisterTasks` 仅在 Windows 时区为 `China Standard Time` 时注册本地包任务：每天 08:00 执行 `DailyAuto`，每周一 06:00 执行 `Weekly`。注册成功后只会精确移除旧的 `AmazonIntelligence-Daily-0900` 和 `Amazon-BS-Package-Weekly-0900`；不会做广义清理。网站发布任务需单独运行 `scripts\Register-DashboardPublishScheduledTask.ps1 -DashboardUrl <url>`，它会注册 `Amazon-BS-Dashboard-Publish-0900` 与 `Amazon-BS-Dashboard-Publish-Recovery-0915`。四个任务均使用受限的当前交互用户、项目根目录工作目录、120 分钟运行上限（本地包任务）或 `IgnoreNew` 不重叠策略。旧 `Invoke-ScheduledDailyPipeline.ps1` 不再是受支持入口；其用户目录日志路径已弃用，当前 PostgreSQL 运行日志统一保留在项目内 `var\postgres\`。
 
@@ -86,16 +86,16 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\postgres\Test-Loca
 - `best-sellers-collection-status.json`：最新采集状态和安全的控制字段。
 - `price-completeness-diagnostic.json`：经过脱敏的尝试摘要、价格证据和安全失败原因码。
 
-如果三次尝试全部失败，`CompletenessStatus` 为 `FAILED`，失败尝试不会发布为标准快照，`DailyAuto` 会在采集后停止。不得继续登记回执、导入数据库、生成日报、备份、健康审计或发送邮件。保留状态和诊断工件供调查；不得把旧的标准快照当成本次运行成功。
+如果三次尝试全部失败且没有可用的完整类目，`CompletenessStatus` 为 `FAILED`，`DailyAuto` 会在采集后停止。若存在至少一个完整类目，采集器会另外写入 `PartialSnapshotPath`，编排器将其安全提升为当日快照并保留 `CompleteCategories`，缺失类目写为空数组。保留状态和诊断工件供调查；不得把部分快照当成本次全量成功。
 
 ## 当前榜单发布、优惠字段与入库
 
-当前交易日只允许在采集控制状态和三项类目结果均为精确的 `COMPLETE` 时发布标准快照。发布前必须确认每个类目均有唯一 ASIN 的全局排名 1–30；`INCOMPLETE`、`FAILED`、缺失控制工件或任一类目不满足此条件时，不能登记回执、不能导入 PostgreSQL、不能用旧快照代替本次结果，也不能生成或发送报告。
+当前交易日的完整快照仍要求每个启用类目均有唯一 ASIN 的全局排名 1–30。`INCOMPLETE` 但包含至少一个完整类目的采集结果允许通过自动流程的隔离导入策略，登记 `PARTIAL_NOT_ANALYSIS_ELIGIBLE` 回执，导入完整类目并将缺失类目保留为空；日报只覆盖完整类目，摘要明确列出缺失类目并返回 `SUCCESS_WITH_WARNINGS`。`FAILED`、零观察、没有完整类目、缺失控制工件或回执验证失败时，不能继续导入或发布。
 
 公开优惠字段的含义必须按三态解释：`has_discount=true` 表示公开商品详情页已核实存在优惠，`false` 表示已核实无优惠，`null`（报告中显示“等待核验”）表示公开页面无法核验。这一未知状态不是“无优惠”，`discounts=[]` 也不把未知改写为无优惠。优惠核验只使用公开页面；遇到登录、验证码、拒绝访问或页面不可用时停止核验，不登录、不绕过，并仅保留已脱敏的结构化原因。
 
-对通过 COMPLETE 门禁的快照，先运行 `Register-BestSellersSnapshot.ps1` 生成回执，再用 `Test-BestSellersCaptureReceipt.ps1` 验证回执、市场日、来源元数据和快照 SHA-256。只有验证结果 `valid=true` 的快照可通过 `Import-VerifiedBestSellersSnapshot.ps1` 导入 PostgreSQL。导入后应抽查代表性 ASIN 的类目、排名、评分、评论数、优惠状态及优惠列表，与快照和数据库当前视图一致。
+完整快照先运行 `Register-BestSellersSnapshot.ps1` 生成回执，再用 `Test-BestSellersCaptureReceipt.ps1` 验证回执、市场日、来源元数据和快照 SHA-256。部分快照只有自动编排器显式传入 `-AllowIncomplete` 时才可通过 `Import-VerifiedBestSellersSnapshot.ps1` 导入，直接调用导入脚本仍保持严格拒绝。导入后应抽查代表性 ASIN 的类目、排名、评分、评论数、优惠状态及优惠列表，与快照和数据库当前视图一致。
 
-日报和周报在本地验收或人工维护时必须显式传入 `-SkipEmail`；该参数会在输出中产生 `SKIPPED_BY_REQUEST` 的投递状态，且不会发送邮件。自动投递结果中的 `SENT` 仅表示 SMTP 客户端已完成发送调用，不代表收件箱已确认收件；要核验未来邮件，请查看 `var\reports\YYYY-MM-DD\delivery\` 下按运行和按邮件保留的记录。生成后抽查同一代表性 ASIN 在快照、数据库、Markdown、HTML 和 PDF 中的字段一致性。若采集未达到 COMPLETE，停止在安全诊断阶段，不导入、不报告且不发送邮件。
+日报和周报在本地验收或人工维护时必须显式传入 `-SkipEmail`；该参数会在输出中产生 `SKIPPED_BY_REQUEST` 的投递状态，且不会发送邮件。自动投递结果中的 `SENT` 仅表示 SMTP 客户端已完成发送调用，不代表收件箱已确认收件；要核验未来邮件，请查看 `var\reports\YYYY-MM-DD\delivery\` 下按运行和按邮件保留的记录。生成后抽查同一代表性 ASIN 在快照、数据库、Markdown、HTML 和 PDF 中的字段一致性。部分采集只生成完整类目报告，缺失类目不得被包装成完整趋势。
 
 人工调查时，只检查脱敏后的状态/诊断字段、投递记录和公开榜单页或商品页。不得把 Cookie、凭证、浏览器配置文件、完整页面正文或敏感终端输出复制到工单；不得登录、解决或绕过 CAPTCHA、规避访问控制或引入凭证。如果 Amazon 标记结构发生变化，应使用脱敏证据复现问题，新增或更新自动化测试，在源代码管理中修改选择器，运行完整测试套件，检查差异并部署经过测试的提交。不得在计划任务运行期间直接编辑采集器源代码或选择器。

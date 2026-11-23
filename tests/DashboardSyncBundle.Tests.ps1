@@ -148,6 +148,9 @@ Describe 'Dashboard sync product metadata cohort' {
         $partialRejected = $false
         try { Resolve-BestSellersAuthorizedSnapshot -SnapshotPath $fixture.snapshot_path -ReceiptPath $fixture.receipt_path -CategoryKey pressure_washers | Out-Null } catch { $partialRejected = $true }
         $partialRejected | Should Be $true
+        $partialAuthorization = Resolve-BestSellersAuthorizedSnapshot -SnapshotPath $fixture.snapshot_path -ReceiptPath $fixture.receipt_path -AllowIncomplete
+        $partialAuthorization.market_date | Should Be '2026-08-12'
+        @($partialAuthorization.verification.complete_categories).Count | Should Be 2
     }
 
     It 'builds a v2 bundle with one metadata row per unique snapshot ASIN' {

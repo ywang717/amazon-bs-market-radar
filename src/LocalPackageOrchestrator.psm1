@@ -392,6 +392,10 @@ function New-LocalPackageSummary {
             previous_snapshot_path = $null
             report_directory = $null
             backup_path = $null
+            partial_snapshot_path = $null
+            complete_categories = @()
+            missing_categories = @()
+            partial_import = $false
         }
         steps = New-Object System.Collections.ArrayList
         error = $null
@@ -406,6 +410,8 @@ function Invoke-LocalPackageDailyGates {
         [Parameter(Mandatory = $true)][string]$SnapshotPath,
         [Parameter(Mandatory = $true)][string]$MarketDate,
         [switch]$SkipEmail,
+        [string[]]$CompleteCategoryKeys,
+        [switch]$AllowIncomplete,
         [Parameter(Mandatory = $true)][scriptblock]$StepRunner
     )
     $scriptsRoot = Join-Path $ProjectRoot 'scripts'
@@ -414,7 +420,8 @@ function Invoke-LocalPackageDailyGates {
     $Summary.artifacts.snapshot_path = $SnapshotPath
     $Summary.artifacts.receipt_path = $receiptPath
 
-    $run = Invoke-LocalPackageTrackedStep -Name 'RegisterReceipt' -ScriptPath (Join-Path $scriptsRoot 'Register-BestSellersSnapshot.ps1') -Arguments @{ SnapshotPath = $SnapshotPath } -StepRunner $StepRunner -Steps $Summary.steps
+    $registerArguments = @{ SnapshotPath = $SnapshotPath; AllowIncomplete = [bool]$AllowIncomplete }
+    $run = Invoke-LocalPackageTrackedStep -Name 'RegisterReceipt' -ScriptPath (Join-Path $scriptsRoot 'Register-BestSellersSnapshot.ps1') -Arguments $registerArguments -StepRunner $StepRunner -Steps $Summary.steps
     Assert-LocalPackageStepSucceeded -Name 'RegisterReceipt' -Run $run
 
     $run = Invoke-LocalPackageTrackedStep -Name 'VerifyReceipt' -ScriptPath (Join-Path $scriptsRoot 'Test-BestSellersCaptureReceipt.ps1') -Arguments @{ ReceiptPath = $receiptPath } -StepRunner $StepRunner -Steps $Summary.steps
@@ -424,7 +431,8 @@ function Invoke-LocalPackageDailyGates {
         throw "Step 'VerifyReceipt' did not return a valid receipt."
     }
 
-    $run = Invoke-LocalPackageTrackedStep -Name 'ImportSnapshot' -ScriptPath (Join-Path $scriptsRoot 'Import-VerifiedBestSellersSnapshot.ps1') -Arguments @{ SnapshotPath = $SnapshotPath; ReceiptPath = $receiptPath } -StepRunner $StepRunner -Steps $Summary.steps
+    $importArguments = @{ SnapshotPath = $SnapshotPath; ReceiptPath = $receiptPath; AllowIncomplete = [bool]$AllowIncomplete }
+    $run = Invoke-LocalPackageTrackedStep -Name 'ImportSnapshot' -ScriptPath (Join-Path $scriptsRoot 'Import-VerifiedBestSellersSnapshot.ps1') -Arguments $importArguments -StepRunner $StepRunner -Steps $Summary.steps
     Assert-LocalPackageStepSucceeded -Name 'ImportSnapshot' -Run $run
     if ([string](Get-LocalPackagePropertyValue -InputObject $run.Result -Name 'Status') -ne 'IMPORTED_VERIFIED_SNAPSHOT') {
         Set-LocalPackageStepFailed -Steps $Summary.steps -Name 'ImportSnapshot'
@@ -440,27 +448,45 @@ function Invoke-LocalPackageDailyGates {
     $Summary.artifacts.previous_snapshot_path = $previousPath
     $reportDirectory = Join-Path (Join-Path $ProjectRoot 'var\reports') $MarketDate
     $Summary.artifacts.report_directory = $reportDirectory
+    $reportRegistry = Get-Content -LiteralPath (Join-Path $ProjectRoot 'config/category-registry.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $reportArguments = @{ CurrentPath = $SnapshotPath; OutputDirectory = $reportDirectory; SkipEmail = [bool]$SkipEmail }
+    $selectedDailyCategoryKeys = $null
+    if ($null -ne $CompleteCategoryKeys -and @($CompleteCategoryKeys).Count -gt 0) {
+        $selectedDailyCategoryKeys = @($reportRegistry.categories |
+            Where-Object { $_.enabled -and [string]::IsNullOrWhiteSpace([string](Get-LocalPackagePropertyValue -InputObject $_ -Name 'group_key')) -and @($CompleteCategoryKeys) -contains [string]$_.category_key } |
+            ForEach-Object { [string]$_.category_key })
+        if ($selectedDailyCategoryKeys.Count -gt 0) { $reportArguments.CategoryKeys = @($selectedDailyCategoryKeys) }
+    }
     $recipient = Get-LocalPackageConfiguredRecipient -ProjectRoot $ProjectRoot
     if (-not [string]::IsNullOrWhiteSpace($recipient)) { $reportArguments.EmailRecipient = $recipient }
     if (-not [string]::IsNullOrWhiteSpace($previousPath)) { $reportArguments.PreviousPath = $previousPath }
-    $run = Invoke-LocalPackageTrackedStep -Name 'DailyReports' -ScriptPath (Join-Path $scriptsRoot 'New-BestSellersDailyReport.ps1') -Arguments $reportArguments -StepRunner $StepRunner -Steps $Summary.steps
-    Assert-LocalPackageStepSucceeded -Name 'DailyReports' -Run $run
-    $reports = Get-LocalPackagePropertyValue -InputObject $run.Result -Name 'Reports'
-    $reportRegistry = Get-Content -LiteralPath (Join-Path $ProjectRoot 'config/category-registry.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-    $expectedReportCount = @($reportRegistry.categories | Where-Object { $_.enabled -and [string]::IsNullOrWhiteSpace([string](Get-LocalPackagePropertyValue -InputObject $_ -Name 'group_key')) }).Count
-    if (@($reports).Count -ne $expectedReportCount) {
-        Set-LocalPackageStepFailed -Steps $Summary.steps -Name 'DailyReports'
-        throw "Step 'DailyReports' did not confirm $expectedReportCount configured reports."
-    }
-    $delivery = Get-LocalPackagePropertyValue -InputObject $run.Result -Name 'EmailDelivery'
-    $deliveryStatus = [string](Get-LocalPackagePropertyValue -InputObject $delivery -Name 'Status')
-    $requiredDeliveryStatus = if ($SkipEmail) { 'SKIPPED_BY_REQUEST' } else { 'SENT' }
-    if ($deliveryStatus -ne $requiredDeliveryStatus) {
-        Set-LocalPackageStepFailed -Steps $Summary.steps -Name 'DailyReports'
-        throw "Step 'DailyReports' EmailDelivery.Status must be '$requiredDeliveryStatus', received '$deliveryStatus'."
+    $run = $null
+    if ($null -eq $CompleteCategoryKeys -or @($CompleteCategoryKeys).Count -eq 0 -or @($selectedDailyCategoryKeys).Count -gt 0) {
+        $run = Invoke-LocalPackageTrackedStep -Name 'DailyReports' -ScriptPath (Join-Path $scriptsRoot 'New-BestSellersDailyReport.ps1') -Arguments $reportArguments -StepRunner $StepRunner -Steps $Summary.steps
+        Assert-LocalPackageStepSucceeded -Name 'DailyReports' -Run $run
+        $reports = Get-LocalPackagePropertyValue -InputObject $run.Result -Name 'Reports'
+        $expectedReportCount = if ($null -ne $selectedDailyCategoryKeys) {
+            @($selectedDailyCategoryKeys).Count
+        }
+        else {
+            @($reportRegistry.categories | Where-Object { $_.enabled -and [string]::IsNullOrWhiteSpace([string](Get-LocalPackagePropertyValue -InputObject $_ -Name 'group_key')) }).Count
+        }
+        if (@($reports).Count -ne $expectedReportCount) {
+            Set-LocalPackageStepFailed -Steps $Summary.steps -Name 'DailyReports'
+            throw "Step 'DailyReports' did not confirm $expectedReportCount configured reports."
+        }
+        $delivery = Get-LocalPackagePropertyValue -InputObject $run.Result -Name 'EmailDelivery'
+        $deliveryStatus = [string](Get-LocalPackagePropertyValue -InputObject $delivery -Name 'Status')
+        $requiredDeliveryStatus = if ($SkipEmail) { 'SKIPPED_BY_REQUEST' } else { 'SENT' }
+        if ($deliveryStatus -ne $requiredDeliveryStatus) {
+            Set-LocalPackageStepFailed -Steps $Summary.steps -Name 'DailyReports'
+            throw "Step 'DailyReports' EmailDelivery.Status must be '$requiredDeliveryStatus', received '$deliveryStatus'."
+        }
     }
     $gardenCategoryKeys = @($reportRegistry.categories | Where-Object { $_.enabled -and [string](Get-LocalPackagePropertyValue -InputObject $_ -Name 'group_key') -eq 'patio_lawn_garden' } | ForEach-Object { [string]$_.category_key })
+    if ($null -ne $CompleteCategoryKeys -and @($CompleteCategoryKeys).Count -gt 0) {
+        $gardenCategoryKeys = @($gardenCategoryKeys | Where-Object { @($CompleteCategoryKeys) -contains $_ })
+    }
     if ($gardenCategoryKeys.Count -gt 0) {
         $gardenArguments = @{ CurrentPath = $SnapshotPath; OutputDirectory = $reportDirectory; SkipEmail = $true; CategoryKeys = $gardenCategoryKeys }
         if (-not [string]::IsNullOrWhiteSpace($previousPath)) { $gardenArguments.PreviousPath = $previousPath }
@@ -532,40 +558,62 @@ function Invoke-LocalPackageMode {
                     throw 'Collector collection failed before pricing completeness could be verified; receipt, reports, backup, and email were not started.'
                 }
                 $completenessStatus = [string](Get-LocalPackagePropertyValue -InputObject $run.Result -Name 'CompletenessStatus')
-                if ($completenessStatus -cne 'COMPLETE') {
-                    Set-LocalPackageStepFailed -Steps $summary.steps -Name 'Collect'
-                    throw (Get-LocalPackageCollectorCompletenessFailure -CollectorResult $run.Result -ProjectRoot $ProjectRoot -MarketDate $MarketDate)
-                }
                 $observationValue = Get-LocalPackagePropertyValue -InputObject $run.Result -Name 'TotalObservations'
                 $observationCount = if ($null -ne $observationValue) { [int]$observationValue } else { -1 }
                 if ($observationCount -eq 0) {
                     Set-LocalPackageStepFailed -Steps $summary.steps -Name 'Collect'
                     throw 'Collector returned zero observations; receipt, reports, backup, and email were not started.'
                 }
-                if ([int]$run.ExitCode -ne 0) {
-                    Set-LocalPackageStepFailed -Steps $summary.steps -Name 'Collect'
-                    throw "Collector reported COMPLETE but failed with exit code $($run.ExitCode); receipt, reports, backup, and email were not started."
+                $allowIncomplete = $false
+                $completeCategoryKeys = @()
+                if ($completenessStatus -ceq 'COMPLETE') {
+                    if ([int]$run.ExitCode -ne 0) {
+                        Set-LocalPackageStepFailed -Steps $summary.steps -Name 'Collect'
+                        throw "Collector reported COMPLETE but failed with exit code $($run.ExitCode); receipt, reports, backup, and email were not started."
+                    }
+                    $collectorPath = [string](Get-LocalPackagePropertyValue -InputObject $run.Result -Name 'SnapshotPath')
+                    if ([string]::IsNullOrWhiteSpace($collectorPath)) {
+                        Set-LocalPackageStepFailed -Steps $summary.steps -Name 'Collect'
+                        throw "Collector SnapshotPath must equal the canonical snapshot path: $canonicalPath"
+                    }
+                    try {
+                        $normalizedCollectorPath = [IO.Path]::GetFullPath($collectorPath)
+                        $normalizedCanonicalPath = [IO.Path]::GetFullPath($canonicalPath)
+                    }
+                    catch {
+                        Set-LocalPackageStepFailed -Steps $summary.steps -Name 'Collect'
+                        throw "Collector SnapshotPath could not be normalized to the canonical snapshot path: $canonicalPath"
+                    }
+                    if ($normalizedCollectorPath -ne $normalizedCanonicalPath) {
+                        Set-LocalPackageStepFailed -Steps $summary.steps -Name 'Collect'
+                        throw "Collector SnapshotPath must equal the canonical snapshot path: $canonicalPath"
+                    }
+                    if (-not (Test-Path -LiteralPath $canonicalPath -PathType Leaf)) {
+                        Set-LocalPackageStepFailed -Steps $summary.steps -Name 'Collect'
+                        throw "Collector did not create the canonical snapshot: $canonicalPath"
+                    }
                 }
-                $collectorPath = [string](Get-LocalPackagePropertyValue -InputObject $run.Result -Name 'SnapshotPath')
-                if ([string]::IsNullOrWhiteSpace($collectorPath)) {
-                    Set-LocalPackageStepFailed -Steps $summary.steps -Name 'Collect'
-                    throw "Collector SnapshotPath must equal the canonical snapshot path: $canonicalPath"
-                }
-                try {
-                    $normalizedCollectorPath = [IO.Path]::GetFullPath($collectorPath)
-                    $normalizedCanonicalPath = [IO.Path]::GetFullPath($canonicalPath)
-                }
-                catch {
-                    Set-LocalPackageStepFailed -Steps $summary.steps -Name 'Collect'
-                    throw "Collector SnapshotPath could not be normalized to the canonical snapshot path: $canonicalPath"
-                }
-                if ($normalizedCollectorPath -ne $normalizedCanonicalPath) {
-                    Set-LocalPackageStepFailed -Steps $summary.steps -Name 'Collect'
-                    throw "Collector SnapshotPath must equal the canonical snapshot path: $canonicalPath"
-                }
-                if (-not (Test-Path -LiteralPath $canonicalPath -PathType Leaf)) {
-                    Set-LocalPackageStepFailed -Steps $summary.steps -Name 'Collect'
-                    throw "Collector did not create the canonical snapshot: $canonicalPath"
+                else {
+                    $partialPath = [string](Get-LocalPackagePropertyValue -InputObject $run.Result -Name 'PartialSnapshotPath')
+                    $completeCategoryKeys = @((Get-LocalPackagePropertyValue -InputObject $run.Result -Name 'CompleteCategories') | ForEach-Object { [string]$_ } | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Select-Object -Unique)
+                    if ([int]$run.ExitCode -eq 0 -or [string]::IsNullOrWhiteSpace($partialPath) -or -not (Test-Path -LiteralPath $partialPath -PathType Leaf) -or $completeCategoryKeys.Count -eq 0) {
+                        Set-LocalPackageStepFailed -Steps $summary.steps -Name 'Collect'
+                        throw (Get-LocalPackageCollectorCompletenessFailure -CollectorResult $run.Result -ProjectRoot $ProjectRoot -MarketDate $MarketDate)
+                    }
+                    $registryForMissing = Get-Content -LiteralPath (Join-Path $ProjectRoot 'config/category-registry.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+                    $allEnabledCategoryKeys = @($registryForMissing.categories | Where-Object { $_.enabled } | ForEach-Object { [string]$_.category_key })
+                    $unknownCompleteCategoryKeys = @($completeCategoryKeys | Where-Object { $allEnabledCategoryKeys -notcontains $_ })
+                    if ($unknownCompleteCategoryKeys.Count -gt 0) {
+                        Set-LocalPackageStepFailed -Steps $summary.steps -Name 'Collect'
+                        throw ('Collector reported unsupported complete categories: ' + ($unknownCompleteCategoryKeys -join ', ') + '.')
+                    }
+                    $importedPartial = Copy-LocalPackageImportedSnapshot -ProjectRoot $ProjectRoot -SnapshotPath $partialPath -RequestedMarketDate $MarketDate
+                    $canonicalPath = $importedPartial.SnapshotPath
+                    $allowIncomplete = $true
+                    $summary.artifacts.partial_snapshot_path = $partialPath
+                    $summary.artifacts.partial_import = $true
+                    $summary.artifacts.complete_categories = @($completeCategoryKeys)
+                    $summary.artifacts.missing_categories = @($allEnabledCategoryKeys | Where-Object { @($completeCategoryKeys) -notcontains $_ })
                 }
                 try { $collectedSnapshot = Get-Content -LiteralPath $canonicalPath -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop }
                 catch {
@@ -577,7 +625,7 @@ function Invoke-LocalPackageMode {
                     Set-LocalPackageStepFailed -Steps $summary.steps -Name 'Collect'
                     throw "Collector snapshot market date '$collectedMarketDate' does not match selected market date '$MarketDate'."
                 }
-                Invoke-LocalPackageDailyGates -Summary $summary -ProjectRoot $ProjectRoot -SnapshotPath $canonicalPath -MarketDate $MarketDate -SkipEmail:$SkipEmail -StepRunner $StepRunner
+                Invoke-LocalPackageDailyGates -Summary $summary -ProjectRoot $ProjectRoot -SnapshotPath $canonicalPath -MarketDate $MarketDate -SkipEmail:$SkipEmail -CompleteCategoryKeys $completeCategoryKeys -AllowIncomplete:$allowIncomplete -StepRunner $StepRunner
             }
             'DailyImport' {
                 if ([string]::IsNullOrWhiteSpace($SnapshotPath)) { throw 'DailyImport requires -SnapshotPath pointing to a readable JSON snapshot.' }
@@ -630,7 +678,7 @@ function Invoke-LocalPackageMode {
                 Assert-LocalPackageStepSucceeded -Name $Mode -Run $run
             }
         }
-        $summary.status = if ((Get-LocalPackagePropertyValue -InputObject $summary.artifacts -Name 'metadata_quarantined') -gt 0) { 'SUCCESS_WITH_WARNINGS' } else { 'SUCCESS' }
+        $summary.status = if ((Get-LocalPackagePropertyValue -InputObject $summary.artifacts -Name 'partial_import') -eq $true -or (Get-LocalPackagePropertyValue -InputObject $summary.artifacts -Name 'metadata_quarantined') -gt 0) { 'SUCCESS_WITH_WARNINGS' } else { 'SUCCESS' }
         $summary.exit_code = 0
     }
     catch {
