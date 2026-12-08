@@ -186,3 +186,25 @@ chatgpt.site 没有这个变量，仍然全量。
   脚本会还原主快照、重新登记回执，并写入 `.local/garden-update-disabled.json`，
   之后每日任务直接跳过庭院采集。删除该文件即可重新启用。
   采集失败（例如 Amazon 反爬）不会触发禁用，第二天继续尝试。
+
+## 价格 100 倍错误（2026-12-08 修复）
+
+**现象**：Amazon 有时把价格节点渲染成 `$34900`（丢了小数点），下游按整美元解析就变成 `$34,900.00`，
+看板把它当异常价格（⚠）并算出离谱的价差。
+
+**修复**：
+
+1. 采集端（`scripts/python/collect_best_sellers.py`）
+   - 价格改为从 `.a-price-whole` + `.a-price-fraction` 结构化拼接，必要时回退 `.a-offscreen`；
+   - 新增 `_normalize_price_text`：纯数字（无小数点/千分位）且 ≥5 位的价格按「分」还原，
+     `$34900 → $349.00`，其它形式保持原样。
+2. 历史数据（`scripts/python/repair_prices.py`）
+   - 扫描 `var/amazon-bestsellers/*`，候选值需与同 ASIN 其它日期的价格中位数吻合（0.3–3 倍）才改写，
+     避免把真正上千美元的商品改错；
+   - `--apply` 会把改动过的日期写到 `.local/price-repair-days.txt`。
+3. 重新下发（`scripts/Repair-DashboardPrices.sh`）
+   - 对改动的日期重新登记回执、重建 sync bundle 并推送到目标；
+   - 自托管 Worker 因批量重灌会触发一次 500，改为直接 SQL 更新 D1（仅 4 个榜单品类）。
+
+**本次结果**：本地快照修复 221 条价格（41 个市场日）；Worker 库已无 > $3000 的价格；
+chatgpt.site 已重发 21 个完整市场日（其余 20 个是本地 PARTIAL 采集日，抽查其线上价格本身正常）。

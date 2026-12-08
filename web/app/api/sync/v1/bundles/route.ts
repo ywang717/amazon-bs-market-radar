@@ -86,7 +86,9 @@ export async function POST(request: Request) {
   } catch (error) {
     if (isProductMetadataBrandConflictError(error)) return Response.json({ error: "brand_metadata_conflict" }, { status: 409 });
     if (error instanceof Error && /market_sync_guard_check/.test(error.message)) return Response.json({ error: "category_snapshot_conflict" }, { status: 409 });
-    throw error;
+    const message = error instanceof Error ? error.message : String(error);
+    console.error("bundle import failed", message);
+    return Response.json({ error: "import_failed", message }, { status: 500 });
   }
   return Response.json({ ...(quarantine ? {metadataStatus:metadataConflicts.length ? "QUARANTINED" : "COMPLETE", metadataImported:validated.productMetadata.length-metadataConflicts.length, metadataQuarantined:metadataConflicts.length, metadataConflicts:metadataConflicts.map(row=>({...row,marketDate,sourceSha256:id,reason:"trusted_brand_conflict"}))} : {}), status: "imported", marketDate, bundleId: id, observations: validated.categories.reduce((sum, category) => sum + category.observations.length, 0) }, { status: 201 });
 }

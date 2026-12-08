@@ -103,6 +103,26 @@ def _clean_text(value: Any) -> str | None:
     return cleaned or None
 
 
+_CENTS_ONLY_PRICE = re.compile(r"^\$?(\d{5,})$")
+
+
+def _normalize_price_text(value: Any) -> str | None:
+    """Restore a missing decimal separator in scraped prices.
+
+    Amazon occasionally renders a price node as "$34900" instead of "$349.00".
+    Treating that as whole dollars multiplies the amount by 100, so a
+    digits-only amount of five or more digits is read back as cents.
+    """
+    cleaned = _clean_text(value)
+    if not cleaned:
+        return None
+    match = _CENTS_ONLY_PRICE.fullmatch(cleaned)
+    if match:
+        digits = match.group(1)
+        return f"${digits[:-2]}.{digits[-2:]}"
+    return cleaned
+
+
 def _parse_rank(value: Any) -> int | None:
     if isinstance(value, bool):
         return None
@@ -189,7 +209,7 @@ def parse_card(card: dict[str, Any], target_count: int) -> tuple[dict[str, Any] 
         "asin": asin.upper(),
         "title": _clean_text(card.get("title")),
         "url": urljoin("https://www.amazon.com", raw_url) if raw_url else None,
-        "price": _clean_text(card.get("price")),
+        "price": _normalize_price_text(card.get("price")),
         "rating": _parse_rating(card.get("rating")),
         "reviews": _parse_reviews(card.get("reviews")),
         "has_discount": None,
@@ -800,6 +820,22 @@ def _extract_page(page: Any) -> dict[str, Any]:
             }
             return null;
           };
+          const priceText = (root) => {
+            const node = root.querySelector('.a-price');
+            if (node) {
+              const whole = node.querySelector('.a-price-whole');
+              const fraction = node.querySelector('.a-price-fraction');
+              if (whole) {
+                const digits = (whole.textContent || '').replace(/[^0-9]/g, '');
+                const cents = fraction ? (fraction.textContent || '').replace(/[^0-9]/g, '').slice(0, 2) : '';
+                if (digits) return '$' + digits + '.' + (cents || '00').padEnd(2, '0');
+              }
+              const offscreen = node.querySelector('.a-offscreen');
+              const offscreenText = offscreen && offscreen.textContent ? offscreen.textContent.trim() : '';
+              if (offscreenText) return offscreenText;
+            }
+            return text(root, ['.p13n-sc-price', '[class*="p13n-sc-price_"]', '.a-price .a-offscreen']);
+          };
           const attr = (root, selectors, name) => {
             for (const selector of selectors) {
               const node = root.querySelector(selector);
@@ -818,7 +854,7 @@ def _extract_page(page: Any) -> dict[str, Any]:
               asin: (asinNode && asinNode.getAttribute('data-asin')) || (match && match[1]) || null,
               title: text(root, ['._cDEzb_p13n-sc-css-line-clamp-3_g3dy1', '._cDEzb_p13n-sc-css-line-clamp-4_2q2cc', 'a.a-link-normal span']) || attr(root, ['img[alt]'], 'alt'),
               url: href,
-              price: text(root, ['.p13n-sc-price', '[class*="p13n-sc-price_"]', '.a-price .a-offscreen']),
+              price: priceText(root),
               rating: attr(root, ['[aria-label*="out of 5 stars"]'], 'aria-label') || text(root, ['.a-icon-alt']),
               reviews: text(root, ['a[href*="/product-reviews/"] .a-size-small', 'a[href*="customerReviews"] .a-size-small'])
             };
@@ -842,7 +878,7 @@ def classify_detail_price(page: dict[str, Any]) -> dict[str, Any]:
         if status in blocked_markers:
             return {"reason_code": "VERIFICATION_BLOCKED", "price": None, "page_status": status}
 
-    price = _clean_text(page.get("price"))
+    price = _normalize_price_text(page.get("price"))
     if price:
         return {"reason_code": "DETAIL_PRICE_FOUND", "price": price, "page_status": None}
 
@@ -1048,7 +1084,7 @@ def _extract_detail_page(page: Any) -> dict[str, Any]:
         "title": _clean_text(extracted.get("title")),
         "heading": _clean_text(extracted.get("heading")),
         "detail_asin": _canonical_asin(extracted.get("detail_asin")),
-        "price": _clean_text(extracted.get("price")),
+        "price": _normalize_price_text(extracted.get("price")),
         "current_price": _clean_text(extracted.get("primary_offer_current_price")),
         "list_price": _clean_text(extracted.get("primary_offer_list_price")),
         "coupon": _clean_text(extracted.get("coupon")),
