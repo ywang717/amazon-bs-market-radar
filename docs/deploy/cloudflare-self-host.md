@@ -10,8 +10,9 @@
 | Worker | `amazon-bs-market-radar` |
 | 地址 | https://amazon-bs-market-radar.warrenwyh.workers.dev |
 | D1 | `amazon-bs-market-radar`（`c3137998-55cd-4b3b-b15e-ee002c0be9a5`） |
-| 绑定 | `DB`（D1）+ `SYNC_SECRET`（secret） |
-| 数据 | 2026-08-12 → 2026-11-10，87 个完整市场日 |
+| 绑定 | `DB`（D1）+ `REPORTS`（R2）+ `SYNC_SECRET`（secret） |
+| R2 | `amazon-bs-market-radar-reports`（1,282 个报告 PDF） |
+| 数据 | 2026-08-12 → 2026-12-07，116 个完整市场日 |
 
 ## 部署
 
@@ -58,14 +59,43 @@ SYNC_PROXY=http://127.0.0.1:15236 \
 
 ## 已知限制
 
-- **R2 未开启**：账号未激活 R2，所以没有 `REPORTS` 绑定，报告归档相关功能不可用
-  （`/reports` 页面正常渲染但列表为空）。需要在 Cloudflare 控制台激活 R2 后，
-  在 `CF_R2_BUCKET` 填一个桶名并重新部署。
+- **需要 Workers Paid 计划**：免费计划每个请求只有 10ms CPU，导入完整历史后所有数据页
+  都返回 `503 error code: 1102`（Worker 超 CPU 时间）。页面每次渲染都会把全部
+  observations 读出来做分析（34,620 行），这在免费额度下必然超时。
+  升级到 Workers Paid（$5/月）后单请求 CPU 上限 30s，页面即可渲染。
+  D1 读取按行计费，一次全量渲染约 7 万行读取，流量大时才会产生少量费用。
 - **IMAGES 未绑定**：`/_vinext/image` 会 500；站点目前没有使用 `next/image`，不影响页面。
-- **数据新鲜度**：自托管库停在 2026-11-10，线上 chatgpt.site 已到 2026-12-07。
-  需要重跑采集管线后再执行上面的同步命令。
 - **网络**：`*.workers.dev` 在部分网络环境直连不通，需走代理（本机 Veee `127.0.0.1:15236`）。
   想要好记的域名可绑定自定义域名（zone 已在该账号下）。
+
+## 从线上站点搬数据（已执行）
+
+2026-12-08 已把 chatgpt.site 上的全量数据搬到自托管库，两库行数一致：
+
+| 表 | 行数 |
+| --- | --- |
+| snapshots | 116（2026-08-12 → 2026-12-07） |
+| category_days / category_capture_receipts | 1,155 / 1,155 |
+| observations / observation_discounts | 34,620 / 34,620 |
+| product_metadata | 1,586 |
+| analysis_reports | 1,350 |
+| seller_intelligence_reports | 507 / 1,350 |
+| reports（PDF 索引）+ R2 对象 | 1,282 / 1,282 |
+| market_sync_guard | 1 |
+
+搬迁方式：
+
+1. 小表（snapshots、category_days、receipts、product_metadata、analysis_reports 等）
+   用 Sites MCP 的 `sites_read_database_table_rows` 分页读出（`offset` 上限 10,000）。
+2. `observations` 超过分页上限，改为按「市场日 + 品类」调用线上公开接口
+   `/api/public/rankings?category=…&date=…`（1,155 个组合）重建。
+3. `seller_intelligence_reports` 的 `content_json` 被 MCP 的模型投影截断，
+   改用线上 `/api/public/seller-intelligence/<key>` 取完整 JSON；其中 843 条
+   garden 品类报告在该接口返回 404（当前构建的市场上下文不支持这些品类），故未导入。
+4. 报告 PDF：从线上 `/api/public/reports/<key>` 下载后回灌到
+   `POST /api/sync/v1/reports`，同时写入 R2 与 `reports` 表。
+5. 用 `wrangler d1 execute --file` 分批导入；单条 SQL 语句按字节计不能过大，
+   超长 `content_json` 需拆成 `INSERT` + 多次 `UPDATE … || '分片'`（`SQLITE_TOOBIG`）。
 
 ## 与 chatgpt.site 的关系
 
