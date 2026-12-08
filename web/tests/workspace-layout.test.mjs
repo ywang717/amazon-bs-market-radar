@@ -49,7 +49,7 @@ test('overview renders one wide-screen metric rail without the legacy duplicate 
   const page = await source('page.tsx');
   assert.doesNotMatch(page, /MetricCard/);
   assert.doesNotMatch(page, /metricCardGrid/);
-  assert.match(page, /label: "High"/);
+  assert.match(page, /label: "高优先级"/);
   assert.match(page, /label: "新入榜"/);
   assert.match(page, /label: "Top10"/);
   assert.match(page, /label: "波动"/);

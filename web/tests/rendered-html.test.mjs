@@ -322,7 +322,7 @@ test("renders the signal-first market dashboard", async () => {
   assert.match(html, /高压清洗机/);
   assert.match(html, /<option value="garden_hoses">花园软管<\/option>/);
   assert.match(html, /今日需要关注|市场动态/);
-  assert.match(html, />High<|优先信号/);
+  assert.match(html, />高优先级<|优先信号/);
   assert.match(html, /新入榜/);
   assert.match(html, /Top10/);
   assert.match(html, /波动/);
@@ -351,7 +351,7 @@ test("serves Garden Hoses through the main market pages and product drill-down",
     assert.equal(response.status, 200, path);
     const html = await response.text();
     assert.ok(/<option value="garden_hoses" selected="">花园软管<\/option>/.test(html), path);
-    assert.ok(html.includes("Aug 12, 2026"), path);
+    assert.ok(html.includes("2026-08-12"), path);
     if (["/rankings", "/products", "/products/GAR0000001"].includes(path)) {
       assert.ok(html.includes("花园软管 1"), path);
     }
@@ -544,7 +544,7 @@ test("renders dense market intelligence routes with shared product and rank sema
   const overview = await render("/?category=pressure_washers&segment=machines", env);
   assert.equal(overview.status, 200);
   const overviewHtml = await overview.text();
-  assert.match(overviewHtml, /Daily Brief · (?:<!-- -->)?2026-08-13/);
+  assert.match(overviewHtml, /每日简报 · (?:<!-- -->)?2026-08-13/);
   assert.match(overviewHtml, /Top30 席位变化 · 1D/);
 
   const market = await render("/market", env);
@@ -672,7 +672,7 @@ test("honors a valid market-date deep link and inherits it through primary navig
   assert.equal(response.status, 200);
   const html = await response.text();
 
-  assert.match(html, /class="dateCalendarTrigger"[^>]*>Aug 12, 2026/);
+  assert.match(html, /class="dateCalendarTrigger"[^>]*>2026-08-12/);
   assert.match(html, /href="\/products\?date=2026-08-12&amp;category=pressure_washers&amp;segment=machines"/);
 });
 

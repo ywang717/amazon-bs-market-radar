@@ -34,3 +34,5 @@ web/.git.nested-backup/
 *.tar
 *.tar.gz
 *.zip
+
+web/.vinext/

@@ -1,10 +1,11 @@
+/* eslint-disable jsx-a11y/no-noninteractive-tabindex -- the brand history table is a keyboard-scrollable region */
 import type { Metadata } from "next";
 import { loadLiveDashboard } from "@/lib/live-dashboard-data";
 import { buildAnalyticalCategory, buildBrandMovement, buildBrandSeatTrend, buildBrandStructure } from "@/lib/ui-intelligence";
 import { WorkspaceShell } from "../components/WorkspaceShell";
 import { EvidenceRail } from "../components/EvidenceRail";
 import { DashboardDataNotices } from "../components/DashboardDataNotices";
-import { marketContextLabels, resolvePageMarketContext } from "@/lib/market-context";
+import { marketContextLabels, resolvePageMarketContext, serializeMarketContext } from "@/lib/market-context";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "品牌席位", description: "查看 Amazon 美国站畅销榜品牌席位、Top10/Top30 结构和历史变化。", alternates: { canonical: "/brands" } };
@@ -45,6 +46,10 @@ export default async function BrandsPage({ searchParams }: { searchParams?: Prom
     day.observations.forEach((observation) => { const brand = metadataByAsin.get(observation.asin)?.normalizedBrand ?? "Unknown"; const item = byBrand.get(brand) ?? { seats: 0, top10: 0, rankTotal: 0 }; item.seats += 1; item.top10 += observation.rank <= 10 ? 1 : 0; item.rankTotal += observation.rank; byBrand.set(brand, item); });
     return { marketDate: day.marketDate, values: [...byBrand].map(([brand, item]) => ({ brand, seats: item.seats, top10: item.top10, averageRank: (item.rankTotal / item.seats).toFixed(1) })) };
   });
+  const historyWindow = query.history === "all" ? "all" : "30";
+  const visibleHistory = historyWindow === "all" ? brandHistory : brandHistory.slice(-30);
+  const historyRowCount = visibleHistory.reduce((sum, day) => sum + day.values.filter((row) => row.brand !== "Unknown").slice(0, 10).length, 0);
+  const historyHref = (mode: "30" | "all") => `/brands?${serializeMarketContext(context, mode === "all" ? { date: rawCategory.marketDate, history: "all" } : { date: rawCategory.marketDate })}`;
 
   return <WorkspaceShell className="brandsWorkspace" context={context} marketDate={rawCategory.marketDate} validMarketDates={rawCategory.validMarketDates} page="brands" eyebrow="品牌结构" title="品牌" description={`观察 ${labels.category} · ${labels.segment} 在 Top30 中的品牌席位、头部存在与变化。`}
     evidence={<EvidenceRail items={[{ label: "Top30 品牌数", value: structure.rows.length }, { label: "Top3 集中度", value: structure.top3Concentration === null ? "—" : `${structure.top3Concentration}%` }, { label: "7D 趋势", value: trendReady ? "可用" : "积累中", tone: trendReady ? "good" : "warning" }]} />}
@@ -56,7 +61,11 @@ export default async function BrandsPage({ searchParams }: { searchParams?: Prom
       {presence.length ? <div className="brandBars">{presence.map((row) => <div key={row.brand}><b>{row.brand === "Unknown" ? "未知品牌" : row.brand}</b><div><i style={{ width: `${row.currentSeats / maxSeats * 100}%` }} /></div><strong>{row.currentSeats} · {row.seatShare}%</strong></div>)}</div> : <p className="mutedText">当前没有可验证品牌证据。</p>}
       <p className="metricDefinition">席位占比 = 该品牌在榜数 ÷ 当前市场全部有效席位（{structure.denominator}）。其他与未知品牌分列；未知品牌不输出扩张或收缩结论，不代表销量或市场份额。Top3 集中度：{structure.top3Concentration === null ? "—" : `${structure.top3Concentration}%`}。</p>
     </section>
-    <section className="sectionBlock rankingSurface tableScroll"><div className="sectionHeading"><div><h2>品牌历史趋势</h2><p>按真实有效市场日统计 Top30 席位、Top10 席位和平均排名。Unknown 单独保留。</p></div></div>{brandHistory.length >= 2 ? <table><thead><tr><th>市场日</th><th>品牌</th><th>Top30 席位</th><th>Top10 席位</th><th>平均排名</th></tr></thead><tbody>{brandHistory.flatMap(day => day.values.filter(row => row.brand !== "Unknown").slice(0, 10).map(row => <tr key={`${day.marketDate}-${row.brand}`}><td>{day.marketDate}</td><td>{row.brand}</td><td>{row.seats}</td><td>{row.top10}</td><td>{row.averageRank}</td></tr>))}</tbody></table> : <p className="sourceNotice" role="status">有效市场日不足，暂无法计算品牌历史趋势。</p>}</section>
+    <section className="sectionBlock">
+      <div className="sectionHeading"><div><h2>品牌历史趋势</h2><p>按真实有效市场日统计 Top30 席位、Top10 席位和平均排名。Unknown 单独保留。</p></div><div className="historyWindow" role="group" aria-label="品牌历史区间">{historyWindow === "30" ? <><a className="active" aria-current="true" href={historyHref("30")}>最近 30 个市场日</a><a href={historyHref("all")}>全部历史</a></> : <><a href={historyHref("30")}>最近 30 个市场日</a><a className="active" aria-current="true" href={historyHref("all")}>全部历史</a></>}<span>共 {historyRowCount} 行</span></div></div>
+      {brandHistory.length >= 2 ? <div className="historyTableScroll" tabIndex={0} role="region" aria-label="品牌历史趋势表格，可滚动查看"><table><thead><tr><th>市场日</th><th>品牌</th><th>Top30 席位</th><th>Top10 席位</th><th>平均排名</th></tr></thead><tbody>{visibleHistory.flatMap(day => day.values.filter(row => row.brand !== "Unknown").slice(0, 10).map(row => <tr key={`${day.marketDate}-${row.brand}`}><td>{day.marketDate}</td><td>{row.brand}</td><td>{row.seats}</td><td>{row.top10}</td><td>{row.averageRank}</td></tr>))}</tbody></table></div> : <p className="sourceNotice" role="status">有效市场日不足，暂无法计算品牌历史趋势。</p>}
+      {brandHistory.length >= 2 && <p className="tableScrollHint">表格区域可上下滚动查看全部 {historyRowCount} 行。</p>}
+    </section>
     <section className="rankingSurface tableScroll"><table className="brandTable"><thead><tr><th>品牌</th><th>榜单席位</th><th>席位占比</th><th>Top10</th><th>1D</th><th>7D</th><th>平均排名</th></tr></thead><tbody>{presence.map((row) => {
       const brandRows = category.observations.filter((observation) => {
         const brand = metadataByAsin.get(observation.asin)?.normalizedBrand;

@@ -174,7 +174,14 @@ export function formatCompactNumber(value: number | null) {
 }
 
 export function formatPrice(value: number | null) {
-  return typeof value !== "number" || !Number.isFinite(value) ? "—" : `$${value.toFixed(2)}`;
+  return typeof value !== "number" || !Number.isFinite(value)
+    ? "—"
+    : new Intl.NumberFormat("en-US", {
+        style: "currency",
+        currency: "USD",
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      }).format(value);
 }
 
 export function formatPriceChange(previous: number, current: number) {

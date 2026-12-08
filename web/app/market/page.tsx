@@ -16,7 +16,7 @@ import { RangeControls } from "./RangeControls";
 import { RangeExportButtons } from "./RangeExportButtons";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "市场趋势", description: "查看 Amazon 美国站畅销榜的市场波动、区间趋势、榜单更替和品牌结构。", alternates: { canonical: "/market" } };
+export const metadata: Metadata = { title: "市场状态", description: "查看 Amazon 美国站畅销榜的市场波动、区间趋势、榜单更替和品牌结构。", alternates: { canonical: "/market" } };
 
 const stateLabel = { LOW: "稳定", MEDIUM: "温和波动", HIGH: "高波动" } as const;
 const metricLabel = { LOW: "低", MEDIUM: "中", HIGH: "高" } as const;
@@ -55,6 +55,7 @@ export default async function MarketPage({ searchParams }: { searchParams?: Prom
   const signalKind = typeof query.signal_kind === "string" ? query.signal_kind : "all";
   const filteredSignals = signals.filter((signal) => (signalLevel === "all" || signal.level === signalLevel) && (signalKind === "all" || signal.kind === signalKind));
   const grouped = groupMarketSignals(filteredSignals);
+  const signalCounts: Record<string, number> = { all: signals.length, high: signals.filter((signal) => signal.level === "high").length, watch: signals.filter((signal) => signal.level === "watch").length, activity: signals.filter((signal) => signal.level === "activity").length };
   const productRows = buildProductRows({ observations: category.observations, comparison: category.comparison, metadata: data.productMetadata, history: category.history });
   const productTypeHistory = [
     ...(raw.history ?? []).filter(({ marketDate }) => marketDate !== raw.marketDate),
@@ -100,6 +101,6 @@ export default async function MarketPage({ searchParams }: { searchParams?: Prom
 
     {view === "entrants" && <section className="sectionBlock"><div className="sectionHeading"><div><h2>榜单边界事件 · 1D</h2><p>上一有效市场日至当前有效市场日的 Top30 边界变化。</p></div></div>{signals.some(({ kind }) => ["first_seen", "new_entry", "re_entry", "exit"].includes(kind)) ? <div className="marketSignalGrid">{signals.filter(({ kind }) => ["first_seen", "new_entry", "re_entry", "exit"].includes(kind)).map((signal) => <SignalCard signal={signal} context={context} marketDate={raw.marketDate} key={`${signal.kind}-${signal.asin}`} />)}</div> : <EmptyState description="当前有效市场日没有入榜或出榜事件。" />}</section>}
 
-    {view === "overview" && <section className="sectionBlock"><div className="sectionHeading"><div><h2>预警摘要</h2><p>High 与 Watch 独立于普通 Activity。</p></div><a href={marketHref(context, raw.marketDate, "entrants", windowDays)}>查看事件流 →</a></div><div className="signalFilters" role="group" aria-label="市场信号筛选"><span>级别</span>{[["all","全部"],["high","High"],["watch","Watch"],["activity","Activity"]].map(([value,label]) => <a className={signalLevel === value ? "active" : ""} href={`/market?${serializeMarketContext(context, { date: raw.marketDate, view, window: String(windowDays), signal_level: value })}`} key={value}>{label}</a>)}<span>{filteredSignals.length} 条信号</span></div>{grouped.alerts.length ? <div className="marketSignalGrid">{grouped.alerts.slice(0, 5).map((signal, index) => <SignalCard signal={signal} context={context} marketDate={raw.marketDate} featured={index === 0} key={`${signal.kind}-${signal.asin ?? signal.brand}`} />)}</div> : <EmptyState description="当前筛选没有匹配信号。" />}</section>}
+    {view === "overview" && <section className="sectionBlock"><div className="sectionHeading"><div><h2>预警摘要</h2><p>高优先级与观察独立于普通动态。</p></div><a href={marketHref(context, raw.marketDate, "entrants", windowDays)}>查看事件流 →</a></div><div className="signalFilters" role="group" aria-label="市场信号筛选"><span>级别</span>{[["all","全部"],["high","高优先级"],["watch","观察"],["activity","普通动态"]].map(([value,label]) => <a className={signalLevel === value ? "active" : ""} aria-current={signalLevel === value ? "true" : undefined} href={`/market?${serializeMarketContext(context, { date: raw.marketDate, view, window: String(windowDays), signal_level: value })}`} key={value}>{label}<span className="signalCount">{signalCounts[value] ?? 0}</span></a>)}<span>{filteredSignals.length} 条信号</span></div>{grouped.alerts.length ? <div className="marketSignalGrid">{grouped.alerts.slice(0, 5).map((signal, index) => <SignalCard signal={signal} context={context} marketDate={raw.marketDate} featured={index === 0} key={`${signal.kind}-${signal.asin ?? signal.brand}`} />)}</div> : <EmptyState description="当前筛选没有匹配信号。" />}</section>}
   </WorkspaceShell>;
 }

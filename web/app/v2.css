@@ -748,3 +748,227 @@ html, body { background: var(--page); color: var(--text-1); }
   .workspacePanel, .panel, .summarySurface { padding: 12px; }
   .rangeDateControls { grid-template-columns: 1fr; }
 }
+
+/* =========================================================================
+   2026-12 UI review fixes
+   ========================================================================= */
+:root {
+  --text-3: #475569;
+  --positive: #0f766e;
+  --negative: #b91c1c;
+  --warning-v2: #b45309;
+}
+
+.overviewHero > a, .sectionHeading > a, .surfaceLink, .drawerLink, .emptyState a,
+.signalFooter a, td a, .backLink, .sellerArchiveList a, .methodologyPrompt a,
+.amazonLink, .reportHubGrid b { color: var(--accent); }
+.overviewHero > a:hover, .sectionHeading > a:hover, .surfaceLink:hover, .drawerLink:hover,
+.emptyState a:hover, .signalFooter a:hover { color: #1d4ed8; }
+.decisionActions a, .actionDock a, .workspaceActions > a {
+  color: var(--accent);
+  border-color: rgba(37, 99, 235, .28);
+  background: var(--accent-soft);
+}
+
+/* Signal cards: equal columns, readable titles, wrapping footer. */
+.signalCard { min-width: 0; }
+.signalCard h3 {
+  max-width: none;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.signalFooter { flex-wrap: wrap; column-gap: 12px; }
+.signalStack .signalCard .signalFacts { display: flex; }
+.signalBadge { font-size: 11px; padding: 3px 8px; }
+.signalBadge.watch { color: #92400e; background: #fef3c7; }
+.signalBadge.high { color: #991b1b; background: #fee2e2; }
+.signalBadge.entry { color: #5b21b6; background: #ede9fe; }
+
+@media (min-width: 1101px) {
+  .signalSection .signalStack,
+  .overviewWorkspace .signalStack {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
+  }
+  .signalSection .signalStack > .secondarySignalGrid,
+  .overviewWorkspace .signalStack > .secondarySignalGrid { display: contents; }
+}
+
+/* Signal filters: real chips instead of a run-on sentence. */
+.signalFilters {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  margin: 10px 0 12px; color: var(--text-2); font-size: 12px;
+}
+.signalFilters > span:first-child { color: var(--text-3); font-weight: 700; }
+.signalFilters a {
+  padding: 4px 10px; border: 1px solid var(--border-subtle); border-radius: 999px;
+  color: var(--text-2); background: var(--surface-1); text-decoration: none; font-weight: 600;
+}
+.signalFilters a:hover { border-color: var(--accent); color: var(--accent); }
+.signalFilters a.active { border-color: var(--accent); background: var(--accent-soft); color: #1d4ed8; }
+.signalFilters > span:last-child { margin-left: auto; color: var(--text-3); }
+
+/* Wide tables: visible scroll affordance and sticky first column. */
+.tableScroll { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+.v2RankingTable { min-width: 1040px; }
+.productBrowserTable { min-width: 1100px; }
+.brandTable { min-width: 760px; }
+.rankingTable thead th, .productBrowserTable thead th, .brandTable thead th {
+  position: sticky; top: 0; z-index: 2; background: var(--surface-2);
+}
+.rankingTable th:first-child, .rankingTable td:first-child,
+.productBrowserTable th:first-child, .productBrowserTable td:first-child {
+  position: sticky; left: 0; z-index: 1; background: var(--surface-1);
+  box-shadow: 1px 0 0 var(--border-subtle);
+}
+
+/* Brand history: bounded scroll window instead of a 45,000px page. */
+.historyTableScroll {
+  max-height: 520px; overflow: auto; border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md); margin-top: 8px; scrollbar-width: thin;
+}
+.historyTableScroll table { min-width: 640px; }
+.historyTableScroll thead th { position: sticky; top: 0; z-index: 2; background: var(--surface-2); }
+.historyWindow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0 8px; font-size: 12px; color: var(--text-3); }
+.historyWindow a { padding: 3px 9px; border: 1px solid var(--border-subtle); border-radius: 999px; color: var(--text-2); text-decoration: none; }
+.historyWindow a.active { border-color: var(--accent); background: var(--accent-soft); color: #1d4ed8; }
+
+/* Mobile trend track: scroll horizontally instead of wrapping into two rows. */
+@media (max-width: 700px) {
+  .trendSparkline {
+    grid-template-columns: repeat(8, minmax(56px, 1fr));
+    overflow-x: auto; padding-bottom: 4px;
+  }
+  .trendSparkline > div { grid-template-rows: 48px auto; }
+  .pageEyebrow { font-size: 10px; }
+}
+
+/* The decorative "01" had no meaning and collided with the hero action. */
+.dashboardCommandHero::before { content: none; }
+.dashboardCommandHero::after { inset: auto 0 -70% 35%; }
+
+/* Overview order: hero -> attention -> trend -> structure -> categories.
+   Desktop uses full-width bands so the three signal cards each get enough width. */
+@media (min-width: 1101px) {
+  .overviewWorkspace .workspaceMain {
+    grid-template-areas:
+      "hero hero"
+      "signals signals"
+      "trend trend"
+      "lower lower"
+      "categories categories";
+  }
+  .overviewWorkspace .workspaceMain > .decisionHero { grid-area: hero; }
+  .overviewWorkspace .workspaceMain > .signalSection { grid-area: signals; }
+  .overviewWorkspace .workspaceMain > .trendPanel { grid-area: trend; }
+  .overviewWorkspace .workspaceMain > .overviewLowerGrid { grid-area: lower; }
+  .overviewWorkspace .workspaceMain > .overviewCategorySection { grid-area: categories; }
+}
+@media (max-width: 1100px) {
+  .overviewWorkspace .workspaceMain > :is(.decisionHero, .signalSection, .trendPanel, .overviewLowerGrid, .overviewCategorySection) { grid-area: auto; }
+}
+
+/* Product toolbar: a single compact row instead of oversized grid cells. */
+.productBrowserControls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.productBrowserControls .productSearch { flex: 1 1 260px; max-width: 460px; }
+.productBrowserControls > button {
+  padding: 7px 11px; border: 1px solid var(--border-subtle); border-radius: var(--radius-md);
+  background: var(--surface-1); color: var(--text-2); font-size: 11px; font-weight: 600;
+  white-space: nowrap; cursor: pointer;
+}
+.productBrowserControls > button:hover { border-color: var(--accent); color: var(--accent); }
+.productBrowserControls > label { display: flex; align-items: center; gap: 6px; color: var(--text-3); font-size: 11px; white-space: nowrap; }
+.productBrowserControls select { height: 32px; }
+@media (max-width: 900px) {
+  .productBrowserControls .productSearch { flex: 1 1 100%; max-width: none; }
+}
+.signalFilters .signalCount { margin-left: 4px; opacity: .72; font-weight: 700; }
+
+/* Overview: featured card spans two of the three columns so five signals fill both rows. */
+@media (min-width: 1101px) {
+  .overviewWorkspace .signalStack > .signalCard.featured { grid-column: span 2; }
+  .marketSignalGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .marketSignalGrid > .signalCard:first-child { grid-column: 1 / -1; }
+}
+
+/* Keep ranking/product tables inside their card on desktop instead of clipping the last column. */
+@media (min-width: 701px) {
+  .v2RankingTable { min-width: 0; width: 100%; table-layout: fixed; }
+  .v2RankingTable th:first-child, .v2RankingTable td:first-child { min-width: 0; }
+  .v2RankingTable th:nth-child(1) { width: 38%; }
+  .v2RankingTable th:nth-child(2) { width: 9%; }
+  .v2RankingTable th:nth-child(3) { width: 11%; }
+  .v2RankingTable th:nth-child(4) { width: 10%; }
+  .v2RankingTable th:nth-child(5) { width: 8%; }
+  .v2RankingTable th:nth-child(6) { width: 11%; }
+  .v2RankingTable th:nth-child(7) { width: 13%; }
+  .v2RankingTable td:nth-child(n+2) { white-space: nowrap; }
+
+  .productBrowserTable { min-width: 0; width: 100%; table-layout: fixed; }
+  .productBrowserTable th:first-child, .productBrowserTable td:first-child { min-width: 0; }
+  .productBrowserTable th:nth-child(1) { width: 31%; }
+  .productBrowserTable th:nth-child(2) { width: 9%; }
+  .productBrowserTable th:nth-child(3) { width: 9%; }
+  .productBrowserTable th:nth-child(4) { width: 7%; }
+  .productBrowserTable th:nth-child(5) { width: 7%; }
+  .productBrowserTable th:nth-child(6) { width: 10%; }
+  .productBrowserTable th:nth-child(7) { width: 9%; }
+  .productBrowserTable th:nth-child(8) { width: 8%; }
+  .productBrowserTable th:nth-child(9) { width: 10%; }
+  .productBrowserTable td { overflow: hidden; }
+}
+@media (max-width: 700px) {
+  .v2RankingTable { min-width: 960px; }
+  .productBrowserTable { min-width: 1040px; }
+}
+
+/* Brand distribution values were wrapping because the value column was 28px wide. */
+.brandBars > div { grid-template-columns: minmax(110px, 180px) 1fr minmax(64px, auto); }
+.brandBars strong { white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Badges were tuned for the old dark canvas; use readable light-theme pairs. */
+.dealBadge { border-color: #fde68a; background: #fef3c7; color: #92400e; }
+.entryLabel { border-color: #ddd6fe; background: #ede9fe; color: #5b21b6; }
+.presenceBadge { border-color: #bfdbfe; background: #eff6ff; color: #1d4ed8; }
+
+/* Give product names and brand names usable width inside fixed tables. */
+.productBrowserTable th:nth-child(1) { width: 34%; }
+.productBrowserTable th:nth-child(2) { width: 10%; }
+.productBrowserTable th:nth-child(3) { width: 8%; }
+.productBrowserTable th:nth-child(4) { width: 6%; }
+.productBrowserTable th:nth-child(5) { width: 6%; }
+.productBrowserTable th:nth-child(6) { width: 9%; }
+.productBrowserTable th:nth-child(7) { width: 10%; }
+.productBrowserTable th:nth-child(8) { width: 7%; }
+.productBrowserTable th:nth-child(9) { width: 10%; }
+.productBrowserTable td { white-space: nowrap; text-overflow: ellipsis; }
+.productIdentityText strong {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  line-height: 1.35;
+}
+
+/* Market signals: three-column grid with a wide lead card, matching the overview. */
+@media (min-width: 1101px) {
+  .marketSignalGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .marketSignalGrid > .signalCard:first-child { grid-column: span 2; }
+}
+@media (max-width: 1100px) {
+  .marketSignalGrid { grid-template-columns: 1fr; }
+  .marketSignalGrid > .signalCard:first-child { grid-column: auto; }
+}
+@media (min-width: 1101px) {
+  .marketSignalGrid { align-items: stretch; }
+}
+.tableScrollHint { margin: 6px 0 0; color: var(--text-3); font-size: 11px; }
+
+/* Mid-size screens: keep comfortable columns with a horizontal scroll instead of squeezing. */
+@media (min-width: 701px) and (max-width: 1100px) {
+  .v2RankingTable { min-width: 960px; width: auto; table-layout: auto; }
+  .productBrowserTable { min-width: 1040px; width: auto; table-layout: auto; }
+}

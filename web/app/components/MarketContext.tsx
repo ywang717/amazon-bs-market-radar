@@ -52,6 +52,6 @@ export function MarketContext({ marketDate, validMarketDates = [marketDate], con
       <label>分群<select aria-label="市场分群" value={context.segment} onChange={(event) => navigate({ ...context, segment: event.target.value as MarketContextValue["segment"] })}>{MARKET_CONFIG[context.category].segments.map((segment) => <option value={segment.key} key={segment.key}>{segment.label}</option>)}</select></label>
     </div>
     <div className="dateControl"><MarketDateCalendar marketDate={marketDate} validMarketDates={validMarketDates} /></div>
-    <div className="analysisModeBar" aria-label="分析模式"><span>分析</span>{[["single", "单日"], ["compare", "两日比较"], ["range", "区间分析"]].map(([mode, label]) => <button type="button" key={mode} className={analysisMode === mode ? "active" : ""} aria-pressed={analysisMode === mode} onClick={() => setMode(mode)}>{label}</button>)}</div>
+    {page === "market" && <div className="analysisModeBar" aria-label="分析模式"><span>分析</span>{[["single", "单日"], ["compare", "两日比较"], ["range", "区间分析"]].map(([mode, label]) => <button type="button" key={mode} className={analysisMode === mode ? "active" : ""} aria-pressed={analysisMode === mode} onClick={() => setMode(mode)}>{label}</button>)}</div>}
   </div>{resolvedDate.needsNormalization ? <p className="sourceNotice" role="status">所选日期 {searchParams.get("date")} 不是有效市场日，已回落到最近有效市场日。</p> : null}</>;
 }

@@ -132,14 +132,14 @@ export function ShellNavigation() {
       })}
     </nav>
     {!pathname.startsWith("/garden") && <div className="shellActions">
-      <button className="iconAction" type="button" aria-label="市场动态" onClick={() => openDrawer("activity")}><span aria-hidden="true">♢</span><span className="actionLabel">动态</span></button>
-      <button className="statusAction" type="button" aria-label="数据状态" onClick={() => openDrawer("status")}><i aria-hidden="true" />数据状态</button>
+      <button className="iconAction" type="button" aria-label="市场动态" aria-haspopup="dialog" aria-expanded={drawer === "activity"} aria-controls="activity-drawer" onClick={() => openDrawer("activity")}><span aria-hidden="true">♢</span><span className="actionLabel">动态</span></button>
+      <button className="statusAction" type="button" aria-label="数据状态" aria-haspopup="dialog" aria-expanded={drawer === "status"} aria-controls="status-drawer" onClick={() => openDrawer("status")}><i aria-hidden="true" />数据状态</button>
       <ContextLink className="methodologyLink" href="/methodology" target="_top"><span aria-hidden="true">?</span>方法说明</ContextLink>
     </div>}
     {drawer && typeof document !== "undefined" && createPortal(<div className="drawerLayer" role="presentation" onMouseDown={(event) => {
       if (event.currentTarget === event.target) setDrawer(null);
     }}>
-      <aside ref={drawerRef} className="activityDrawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+      <aside ref={drawerRef} className="activityDrawer" id={drawer === "activity" ? "activity-drawer" : "status-drawer"} role="dialog" aria-modal="true" aria-labelledby="drawer-title">
         <div className="drawerHeader"><div><span>{drawer === "activity" ? "市场变化" : "数据质量"}</span><h2 id="drawer-title">{drawer === "activity" ? "市场动态" : "数据状态"}</h2></div><button type="button" aria-label="关闭面板" onClick={() => setDrawer(null)}>×</button></div>
         {loading && <div className="drawerSkeleton" aria-label="正在载入"><i /><i /><i /></div>}
         {loadError && <div className="drawerEmpty" role="status"><b>数据暂时无法载入</b><p>这是加载错误，不代表当前市场没有数据。请稍后重试。</p></div>}
