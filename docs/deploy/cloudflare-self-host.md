@@ -169,3 +169,20 @@ chatgpt-site https://amazon-bs-market-radar-pacific.warrenwangyihao.chatgpt.site
 部署脚本写入 Worker vars）：Worker 只落库白名单里的品类，并按白名单大小计算快照完整度。
 自托管 Worker 配的是四个总览榜单，所以每天新数据进来也只有 4 个品类（120 条/天）；
 chatgpt.site 没有这个变量，仍然全量。
+
+## 每日采集范围与可选庭院补采
+
+- **每日主采集只抓 4 个榜单**：`Start-Amazon-BS-macos.sh` 默认导出
+  `AMAZON_BS_SOURCES_CONFIG=config/best-sellers-sources.primary.json`，
+  `Collect-BestSellers.ps1` 在未显式传 `-ConfigPath` 时读取该变量。
+  清单：pressure_washers、sump_pumps、pressure_washer_accessories、garden_hoses。
+- **发布成功后尝试庭院与花园**：`Publish-MacosDashboard.sh` 在所有目标发布成功后调用
+  `scripts/Update-GardenContent.sh`（可用 `AMAZON_BS_SKIP_GARDEN=1` 跳过）：
+  1. 用 `config/best-sellers-sources.garden.json`（patio_lawn_garden + 13 个 garden_*）
+     采集到 `.local/garden-capture/` 临时目录；
+  2. 把品类合并进当天的正式快照，重新登记回执；
+  3. 再发布到所有目标（chatgpt.site 全量；自托管 Worker 按白名单只留 4 个榜单）。
+- **额度失败即停**：如果这次发布出现 `503` / `error code: 1102` / quota 之类的主机额度报错，
+  脚本会还原主快照、重新登记回执，并写入 `.local/garden-update-disabled.json`，
+  之后每日任务直接跳过庭院采集。删除该文件即可重新启用。
+  采集失败（例如 Amazon 反爬）不会触发禁用，第二天继续尝试。

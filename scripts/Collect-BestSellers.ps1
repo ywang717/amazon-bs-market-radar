@@ -11,6 +11,11 @@ param(
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
 if ([string]::IsNullOrWhiteSpace($ProjectRoot)) { $ProjectRoot = Split-Path -Parent $PSScriptRoot }
+# The daily job only scrapes the four overview categories; the optional garden
+# pass overrides this via AMAZON_BS_SOURCES_CONFIG.
+if ([string]::IsNullOrWhiteSpace($ConfigPath) -and -not [string]::IsNullOrWhiteSpace($env:AMAZON_BS_SOURCES_CONFIG)) {
+    $ConfigPath = $env:AMAZON_BS_SOURCES_CONFIG
+}
 $macRuntime = $PSVersionTable.ContainsKey('PSEdition') -and $PSVersionTable.PSEdition -eq 'Core' -and $IsMacOS
 $pythonPath = Join-Path $ProjectRoot '.venv\Scripts\python.exe'
 if ($macRuntime) {

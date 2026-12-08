@@ -2,6 +2,8 @@
 set -eu
 
 PROJECT_ROOT="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+# Daily/weekly runs scrape only the four overview categories by default.
+export AMAZON_BS_SOURCES_CONFIG="${AMAZON_BS_SOURCES_CONFIG:-$PROJECT_ROOT/config/best-sellers-sources.primary.json}"
 export PATH="$PROJECT_ROOT/.local/node/bin:$PROJECT_ROOT/.local/powershell:$PROJECT_ROOT/web/node_modules/.bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 export WRANGLER_WRITE_LOGS="${WRANGLER_WRITE_LOGS:-false}"
 export WRANGLER_LOG_PATH="${WRANGLER_LOG_PATH:-$PROJECT_ROOT/.wrangler/logs}"

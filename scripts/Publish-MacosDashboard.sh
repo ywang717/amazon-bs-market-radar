@@ -88,3 +88,9 @@ if [ "$failures" -gt 0 ]; then
   exit 1
 fi
 echo "publish finished"
+
+# After a successful publish, refresh the 庭院与花园 categories as a best-effort
+# extra pass. It disables itself when publishing that content hits a quota limit.
+if [ "${AMAZON_BS_SKIP_GARDEN:-0}" != "1" ]; then
+  "$PROJECT_ROOT/scripts/Update-GardenContent.sh" || echo "garden pass failed (ignored)" >&2
+fi
