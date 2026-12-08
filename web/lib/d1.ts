@@ -10,7 +10,19 @@ export function getReportsBucket() {
   return env.REPORTS as R2Bucket;
 }
 
+// Schema DDL is idempotent but costs CPU on every request; run it once per
+// isolate. Workers free plan gives 10ms CPU per request, so this matters.
+let schemaReady: Promise<void> | null = null;
+
 export async function ensureSchema(db: D1Database) {
+  schemaReady ??= applySchema(db).catch((error: unknown) => {
+    schemaReady = null;
+    throw error;
+  });
+  return schemaReady;
+}
+
+async function applySchema(db: D1Database) {
   const statements = [
     `CREATE TABLE IF NOT EXISTS garden_review_versions (marketplace TEXT NOT NULL, asin TEXT NOT NULL, category_key TEXT NOT NULL, revision INTEGER NOT NULL, published INTEGER NOT NULL, status TEXT NOT NULL, content_json TEXT NOT NULL, public_json TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY(marketplace,asin,category_key,revision))`,
     `CREATE INDEX IF NOT EXISTS idx_garden_review_lookup ON garden_review_versions(marketplace,asin,category_key,revision DESC)`,

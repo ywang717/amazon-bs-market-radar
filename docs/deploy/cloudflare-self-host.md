@@ -12,7 +12,7 @@
 | D1 | `amazon-bs-market-radar`（`c3137998-55cd-4b3b-b15e-ee002c0be9a5`） |
 | 绑定 | `DB`（D1）+ `REPORTS`（R2）+ `SYNC_SECRET`（secret） |
 | R2 | `amazon-bs-market-radar-reports`（1,282 个报告 PDF） |
-| 数据 | 2026-08-12 → 2026-12-07，116 个完整市场日 |
+| 数据 | 2026-08-12 → 2026-12-07，116 个完整市场日 · 只保留总览里的 4 个榜单（高压清洗机、污水泵、高压清洗机配件、花园软管） |
 
 ## 部署
 
@@ -125,3 +125,24 @@ npx wrangler d1 delete amazon-bs-market-radar             # 删除数据库（�
 ```
 
 改动前可用 `wrangler deployments list` 查看历史版本，`wrangler rollback` 回退到上一个 Worker 版本。
+
+## 免费计划的实测结论（2026-12-08）
+
+为了在免费计划上跑起来，做了两件事：
+
+1. **按用户要求只保留总览的 4 个榜单**（其余 14 个 garden 品类数据已删除），
+   数据量从 34,620 条 observations 降到 11,220 条；
+2. `lib/d1.ts` 的 `ensureSchema` 改为每个 isolate 只执行一次（原来每个请求都跑一遍
+   20 多条 DDL），明显降低了单请求 CPU。
+
+效果：失败率从约 37% 降到约 12–17%，但仍然不稳定——同一批页面里会随机出现
+`503 error code: 1102`，而且**与数据量关系不大**（把历史砍到 60 天、30 天、7 天，
+失败率并没有下降）。说明瓶颈是「每次请求的整表计算 + RSC 渲染」本身，而不是行数。
+
+结论：免费计划（单请求 10ms CPU）无法稳定承载这个看板。
+要在自托管上稳定运行，选择：
+
+- **Workers Paid（$5/月）**：单请求 CPU 上限 30s，页面稳定，全量数据也能跑（数据可再用
+  `wrangler d1 execute --file` 从 `/tmp/d1-full-backup.sql` 或 `var/` 里的 bundle 恢复）。
+- **预计算缓存改造**：把看板数据在本地（Mac 上，无 CPU 限制）算好，写进 KV/R2，
+  Worker 只读取并渲染。可以继续免费，但要改数据层 + 增加缓存写入接口，工作量约 1 天。
