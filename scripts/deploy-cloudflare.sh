@@ -12,6 +12,7 @@
 #   CF_D1_ID              D1 database uuid (wrangler d1 list)
 #   CF_R2_BUCKET          optional: R2 bucket name for report storage
 #   CF_SYNC_SECRET_FILE   optional: file holding the SYNC_SECRET value
+#   CF_ALLOWED_CATEGORIES optional: comma list; the sync API ignores other categories
 #
 # Usage:
 #   scripts/deploy-cloudflare.sh                 # build + deploy + migrate + secret
@@ -44,6 +45,7 @@ set -a; . "$ENV_FILE"; set +a
 : "${CF_D1_ID:?CF_D1_ID is required}"
 CF_R2_BUCKET="${CF_R2_BUCKET:-}"
 CF_SYNC_SECRET_FILE="${CF_SYNC_SECRET_FILE:-}"
+CF_ALLOWED_CATEGORIES="${CF_ALLOWED_CATEGORIES:-}"
 
 wrangler() { ( cd "$WEB_DIR" && npx wrangler "$@" ); }
 
@@ -63,7 +65,7 @@ fi
 echo "==> injecting bindings"
 node -e '
   const fs = require("fs");
-  const [configPath, name, d1Name, d1Id, r2Bucket] = process.argv.slice(1);
+  const [configPath, name, d1Name, d1Id, r2Bucket, allowedCategories] = process.argv.slice(1);
   const cfg = JSON.parse(fs.readFileSync(configPath, "utf8"));
   cfg.name = name;
   cfg.d1_databases = [{
@@ -75,8 +77,9 @@ node -e '
   cfg.r2_buckets = r2Bucket
     ? [{ binding: "REPORTS", bucket_name: r2Bucket }]
     : [];
+  if (allowedCategories) cfg.vars = { ...(cfg.vars || {}), SYNC_ALLOWED_CATEGORIES: allowedCategories };
   fs.writeFileSync(configPath, JSON.stringify(cfg, null, 1) + "\n");
-' "$CONFIG" "$CF_WORKER_NAME" "$CF_D1_NAME" "$CF_D1_ID" "$CF_R2_BUCKET"
+' "$CONFIG" "$CF_WORKER_NAME" "$CF_D1_NAME" "$CF_D1_ID" "$CF_R2_BUCKET" "$CF_ALLOWED_CATEGORIES"
 
 echo "==> deploying"
 DEPLOY_OUT="$(wrangler deploy --config dist/server/wrangler.json 2>&1)"

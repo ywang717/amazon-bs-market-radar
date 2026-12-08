@@ -19,6 +19,18 @@ export async function POST(request: Request) {
   const duplicate = await db.prepare("SELECT market_date FROM snapshots WHERE receipt_sha256 = ?").bind(id).first<{ market_date: string }>();
   if (duplicate && duplicate.market_date !== marketDate) return Response.json({ status: "duplicate", marketDate: duplicate.market_date, bundleId: id });
 
+  // Optional per-deployment category allowlist. The self-hosted worker keeps a
+  // trimmed dataset to stay inside its CPU budget, so drop other categories
+  // before inserting and treat the kept set as the expected cohort.
+  const allowedCategories = String((env as { SYNC_ALLOWED_CATEGORIES?: string }).SYNC_ALLOWED_CATEGORIES ?? "")
+    .split(",")
+    .map((key) => key.trim())
+    .filter(Boolean);
+  const allowedSet = allowedCategories.length > 0 ? new Set(allowedCategories) : null;
+  if (allowedSet) {
+    validated.categories = validated.categories.filter((category) => allowedSet.has(category.key));
+  }
+
   const quarantine = payload.metadataConflictPolicy === "quarantine";
   const now = new Date().toISOString();
   const statements: D1PreparedStatement[] = [];
@@ -53,7 +65,7 @@ export async function POST(request: Request) {
       .bind(marketDate, category.key, id, String(payload.observedAt)));
   }
   statements.push(db.prepare("DELETE FROM snapshots WHERE market_date = ?").bind(marketDate));
-  const expectedCategoryCount = productionCategoryRegistry.categories.filter(c=>c.enabled).length;
+  const expectedCategoryCount = allowedSet ? allowedSet.size : productionCategoryRegistry.categories.filter(c=>c.enabled).length;
   const completeCohort = `(COUNT(*) = ${expectedCategoryCount} OR (COUNT(*) = 3 AND SUM(CASE WHEN c.category_key IN ('pressure_washers','sump_pumps','pressure_washer_accessories') THEN 1 ELSE 0 END) = 3))`;
   statements.push(db.prepare(`INSERT INTO snapshots (market_date, observed_at, receipt_sha256, public_status, complete_category_count, imported_at)
     SELECT ?, MAX(r.observed_at),

@@ -146,3 +146,26 @@ npx wrangler d1 delete amazon-bs-market-radar             # 删除数据库（�
   `wrangler d1 execute --file` 从 `/tmp/d1-full-backup.sql` 或 `var/` 里的 bundle 恢复）。
 - **预计算缓存改造**：把看板数据在本地（Mac 上，无 CPU 限制）算好，写进 KV/R2，
   Worker 只读取并渲染。可以继续免费，但要改数据层 + 增加缓存写入接口，工作量约 1 天。
+
+## 每日自动发布（macOS launchd）
+
+`~/Library/LaunchAgents/com.amazonbs.publish.plist` 每天 10:00 调用
+`scripts/Publish-MacosDashboard.sh`，该脚本现在按 `.local/dashboard-targets.txt`
+逐个目标发布：
+
+```
+# <name> <url> <secret-file> [optional]
+cloudflare  https://amazon-bs-market-radar.warrenwyh.workers.dev/  .local/cloudflare-sync-secret
+chatgpt-site https://amazon-bs-market-radar-pacific.warrenwangyihao.chatgpt.site/ .local/dashboard-sync-secret optional
+```
+
+- `optional` 的目标失败只记日志、不影响任务退出码（ChatGPT 套餐到期后 chatgpt.site 就不会再拖垮任务）。
+- 未创建该文件时回退到原来的单目标（chatgpt.site），老环境不受影响。
+- 脚本用 `pwd -P` 解析项目根目录，避免 `Documents → Projects` 符号链接导致
+  `SnapshotPath does not match the receipt snapshot`。
+- 代理沿用 macOS 系统代理（launchd 不继承终端变量）。
+
+同步接口新增 `SYNC_ALLOWED_CATEGORIES` 环境变量（`.local/cloudflare-deploy.env` 配置，
+部署脚本写入 Worker vars）：Worker 只落库白名单里的品类，并按白名单大小计算快照完整度。
+自托管 Worker 配的是四个总览榜单，所以每天新数据进来也只有 4 个品类（120 条/天）；
+chatgpt.site 没有这个变量，仍然全量。
