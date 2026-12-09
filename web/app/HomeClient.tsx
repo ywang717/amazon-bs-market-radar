@@ -134,7 +134,7 @@ export default function HomeClient() {
       </div> : <EmptyState description="当前市场没有检测到高优先级变化，普通变化仍可在市场页面查看。" />}
     </section>
 
-    <TrendPanel title="趋势与状态" subtitle="真实有效市场日 · Top10 平均排名（越高表示排名越靠前）" metrics={[{ label: "高优先级", value: highSignals, detail: watchSignals ? `${watchSignals} 个观察` : "暂无观察", }, { label: "新入榜", value: category.comparison.ready ? category.comparison.entries ?? "—" : "—", detail: "1D · 对比上一有效市场日" }, { label: "Top10", value: marketState.top10Stability === null ? "—" : `${marketState.top10Stability}%`, detail: "1D 稳定度" }, { label: "波动", value: marketState.volatility ? stateLabels[marketState.volatility] : "—", detail: marketState.ready ? "平均绝对排名变动" : "等待比较日" }]}>
+    <TrendPanel title="趋势与状态" subtitle="Top10 稳定度 = 仍留在 Top10 的 ASIN ÷ 上一有效市场日 Top10 总数 · 集中度 = Top3 品牌席位 ÷ 当前 Top30 席位 · 在榜率 = 有效在榜日 ÷ 观察窗口" metrics={[{ label: "高优先级", value: highSignals, detail: watchSignals ? `${watchSignals} 个观察` : "暂无观察", }, { label: "新入榜", value: category.comparison.ready ? category.comparison.entries ?? "—" : "—", detail: "1D · 对比上一有效市场日" }, { label: "Top10", value: marketState.top10Stability === null ? "—" : `${marketState.top10Stability}%`, detail: "1D · 留在 Top10 的 ASIN ÷ 上一市场日 Top10" }, { label: "波动", value: marketState.volatility ? stateLabels[marketState.volatility] : "—", detail: marketState.ready ? "平均绝对排名变动" : "等待比较日" }]}>
       <div className="trendSparkline" aria-label="最近有效市场日 Top10 平均排名">
         {trendDays.length ? trendDays.map(({ marketDate, averageRank }) => {
           const height = averageRank === null || rankMax === rankMin ? 46 : 28 + ((rankMax - averageRank) / (rankMax - rankMin)) * 42;
