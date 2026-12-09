@@ -91,6 +91,33 @@ def main() -> int:
                 handle.write(body)
             written += 1
 
+        # Raw tables: the client-side store rebuilds the dashboard with the same
+        # pure helpers the pages already use, so the payloads must match the
+        # DashboardStore rows rather than the trimmed public API.
+        for name, query in (
+            ("snapshots", "SELECT market_date, observed_at, complete_category_count FROM snapshots"),
+            ("category-days", "SELECT market_date, category_key, observation_count, complete, missing_ranks_json FROM category_days"),
+            ("observations", "SELECT o.market_date, o.category_key, o.rank, o.asin, o.title, o.url, o.price, o.rating, o.reviews, d.has_discount, d.discounts_json FROM observations o LEFT JOIN observation_discounts d ON d.market_date = o.market_date AND d.category_key = o.category_key AND d.rank = o.rank"),
+        ):
+            result = subprocess.run(
+                ["npx", "wrangler", "d1", "execute", "DB", "--local",
+                 "--config", "dist/server/wrangler.json", "--persist-to", args.state,
+                 "--json", "--command", query],
+                cwd=WEB, capture_output=True, text=True,
+            )
+            if result.returncode != 0:
+                print(f"{name} export failed", file=sys.stderr)
+                continue
+            try:
+                payload = json.loads(result.stdout)
+                rows = payload[0]["results"] if isinstance(payload, list) else payload["results"]
+            except Exception as exc:  # noqa: BLE001
+                print(f"{name} parse failed: {exc}", file=sys.stderr)
+                continue
+            with open(os.path.join(args.out, f"{name}.json"), "w", encoding="utf-8") as handle:
+                json.dump(rows, handle, ensure_ascii=False)
+            written += 1
+
         # The public API strips product metadata, but brand / product-type UI needs it.
         metadata = subprocess.run(
             ["npx", "wrangler", "d1", "execute", "DB", "--local",
@@ -110,7 +137,11 @@ def main() -> int:
         else:
             print("metadata export command failed", file=sys.stderr)
 
-        index = {"generatedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "categories": CATEGORIES, "withMetadata": True}
+        index = {
+            "generatedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "categories": CATEGORIES,
+            "tables": ["snapshots", "category-days", "observations", "product-metadata"],
+        }
         with open(os.path.join(args.out, "index.json"), "w", encoding="utf-8") as handle:
             json.dump(index, handle)
         written += 1
