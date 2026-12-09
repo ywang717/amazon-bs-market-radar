@@ -15,6 +15,7 @@ export type SnapshotRow = { market_date: string; observed_at: string; complete_c
 export type CategoryDayRow = { market_date: string; category_key: CategoryKey; observation_count: number; complete: number; missing_ranks_json: string };
 export type ObservationRow = Observation & { market_date: string; category_key: CategoryKey };
 export type ProductMetadataRow = ProductMetadata;
+export type RawProductMetadataInput = RawProductMetadataRow;
 type RawObservationRow = Omit<ObservationRow, "has_discount" | "discounts"> & { has_discount?: unknown; discounts_json?: unknown };
 type RawProductMetadataRow = {
   marketplace: ProductMetadata["marketplace"];
@@ -78,7 +79,7 @@ function asClassificationEvidence(value: unknown): string[] {
   }
 }
 
-function normalizeObservation(row: RawObservationRow): ObservationRow {
+export function normalizeObservationRow(row: RawObservationRow): ObservationRow {
   const discounts = asDiscounts(row.discounts_json);
   const discountState = asNullableBoolean(row.has_discount);
   return {
@@ -91,7 +92,7 @@ function normalizeObservation(row: RawObservationRow): ObservationRow {
   };
 }
 
-function normalizeProductMetadata(row: RawProductMetadataRow): ProductMetadataRow {
+export function normalizeProductMetadataRow(row: RawProductMetadataRow): ProductMetadataRow {
   return {
     marketplace: row.marketplace,
     asin: row.asin,
@@ -132,25 +133,25 @@ export function createD1DashboardStore(db: D1ReadableDatabase): DashboardStore {
     },
     async listObservations() {
       const result = await db.prepare("SELECT o.market_date, o.category_key, o.rank, o.asin, o.title, o.url, o.price, o.rating, o.reviews, d.has_discount, d.discounts_json FROM observations AS o LEFT JOIN observation_discounts AS d ON d.market_date = o.market_date AND d.category_key = o.category_key AND d.rank = o.rank ORDER BY o.market_date, o.category_key, o.rank").all<RawObservationRow>();
-      return result.results.map(normalizeObservation);
+      return result.results.map(normalizeObservationRow);
     },
     async listCategoryObservations(marketDate, categoryKey) {
       const result = await db.prepare("SELECT o.market_date, o.category_key, o.rank, o.asin, o.title, o.url, o.price, o.rating, o.reviews, d.has_discount, d.discounts_json FROM observations AS o LEFT JOIN observation_discounts AS d ON d.market_date = o.market_date AND d.category_key = o.category_key AND d.rank = o.rank WHERE o.market_date = ? AND o.category_key = ? ORDER BY o.rank").bind(marketDate, categoryKey).all<RawObservationRow>();
-      return result.results.map(normalizeObservation);
+      return result.results.map(normalizeObservationRow);
     },
     async listProductHistory(asin) {
       const result = await db.prepare("SELECT o.market_date, o.category_key, o.rank, o.asin, o.title, o.url, o.price, o.rating, o.reviews, d.has_discount, d.discounts_json FROM observations AS o LEFT JOIN observation_discounts AS d ON d.market_date = o.market_date AND d.category_key = o.category_key AND d.rank = o.rank WHERE o.asin = ? ORDER BY o.market_date").bind(asin).all<RawObservationRow>();
-      return result.results.map(normalizeObservation);
+      return result.results.map(normalizeObservationRow);
     },
     async listProductMetadata() {
       const result = await db.prepare("SELECT marketplace, asin, product_type, classification_confidence, classification_rule_id, classification_rule_version, classification_evidence_json, raw_brand, normalized_brand, normalized_brand_key, brand_alias_rule_id, brand_source, first_seen_market_date, last_seen_market_date FROM product_metadata ORDER BY marketplace, asin").all<RawProductMetadataRow>();
-      return result.results.map(normalizeProductMetadata);
+      return result.results.map(normalizeProductMetadataRow);
     },
     async listProductMetadataByAsins(asins) {
       if (asins.length === 0) return [];
       const placeholders = asins.map(() => "?").join(", ");
       const result = await db.prepare(`SELECT marketplace, asin, product_type, classification_confidence, classification_rule_id, classification_rule_version, classification_evidence_json, raw_brand, normalized_brand, normalized_brand_key, brand_alias_rule_id, brand_source, first_seen_market_date, last_seen_market_date FROM product_metadata WHERE asin IN (${placeholders}) ORDER BY marketplace, asin`).bind(...asins).all<RawProductMetadataRow>();
-      return result.results.map(normalizeProductMetadata);
+      return result.results.map(normalizeProductMetadataRow);
     },
   };
 }

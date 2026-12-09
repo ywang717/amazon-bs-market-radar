@@ -42,12 +42,18 @@ export type ProductView = {
 
 export type AnalyticalObservation = Observation & { productType: ProductType };
 
+// The Worker-backed store is registered by lib/server-dashboard.ts. Keeping the
+// D1 import out of this module lets the browser bundle reuse every dashboard
+// helper without pulling Worker-only modules into the client build.
+let defaultStoreFactory: (() => Promise<DashboardStore>) | null = null;
+
+export function registerDefaultDashboardStore(factory: () => Promise<DashboardStore>) {
+  defaultStoreFactory = factory;
+}
+
 async function defaultStore() {
-  const { getD1, ensureSchema } = await import("./d1.ts");
-  const { createD1DashboardStore } = await import("./dashboard-store.ts");
-  const db = getD1();
-  await ensureSchema(db);
-  return createD1DashboardStore(db);
+  if (!defaultStoreFactory) throw new EmptyDashboardStoreError("Dashboard store is not configured");
+  return defaultStoreFactory();
 }
 
 function observationsFor(rows: ObservationRow[], marketDate: string, categoryKey: CategoryKey): Observation[] {

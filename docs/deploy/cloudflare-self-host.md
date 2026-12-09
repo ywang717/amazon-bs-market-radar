@@ -257,3 +257,17 @@ garden 补采改为可选（`AMAZON_BS_GARDEN_PASS=1`），默认不再重复抓
    `app/rankings`、`app/reports`、`app/analysis`、`app/insights` 改为客户端组件，
    从 `/data/*.json` 取数并用现有 UI 组件渲染；站内链接改为整页跳转。
 3. 完成后 Worker 不再需要请求期 SSR，免费额度即可支撑，且交互不再依赖 KV 预渲染。
+
+## 客户端渲染（首页已切换）
+
+首页 `app/page.tsx` 现在是轻量服务端壳（只输出加载占位），真正的数据在浏览器端：
+`app/HomeClient.tsx` 从 `/data/*.json` 拉取快照/榜单日/观测/元数据，
+用 `lib/client-store.ts` 组装成 `DashboardStore`，再调用与原来完全相同的
+`loadLiveDashboard({ store })` 与全部 UI 组件渲染。
+
+- `lib/live-dashboard-data.ts` 不再直接 import `cloudflare:workers`，
+  改为 `registerDefaultDashboardStore()` 注入；
+- 服务端页面改从 `lib/server-dashboard.ts` 引用（它在 Worker 侧注册 D1 store）。
+
+发布顺序必须是：**build → export_client_data.py → deploy --deploy-only**
+（`npm run build` 会清空 `dist/client/data`）。
