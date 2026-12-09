@@ -208,3 +208,21 @@ chatgpt.site 没有这个变量，仍然全量。
 
 **本次结果**：本地快照修复 221 条价格（41 个市场日）；Worker 库已无 > $3000 的价格；
 chatgpt.site 已重发 21 个完整市场日（其余 20 个是本地 PARTIAL 采集日，抽查其线上价格本身正常）。
+
+## 2026-12-09：未上传的原因与修复
+
+**现象**：12-09 08:00 采集失败（4/18 品类 `NOT_COLLECTED`，0 条观测），因此没有新数据可发布。
+
+**原因**：出口 IP 在东京，Amazon 把页面切到中文/日元（`/-/zh/`、`JPY 27,211`），
+页面结构与价格字段随之变化，采集器判定为无效抓取；同时价格会变成 `JPY 27,211` 这类非 USD 文本。
+
+**修复**（`scripts/python/collect_best_sellers.py`）：
+
+- 浏览器上下文固定 `locale=en-US`、`Accept-Language: en-US`、`timezone_id=America/Los_Angeles`，
+  并预置 `i18n-prefs=USD`、`lc-main=en_US` cookie，强制走美国站、美元价格；
+- `_normalize_price_text` 遇到 `JPY/CNY/EUR/GBP/¥/€/£` 直接判为无效价格，避免把外币当美元入库。
+
+**同时**：因为 `CaptureReceipt` / `SyncBundle` 都会按 `config/category-registry.json` 校验，
+「每日只抓 4 个榜单」的裁剪配置会被判为「与注册表不匹配」，所以定时任务恢复为全量采集；
+自托管 Worker 仍然通过 `SYNC_ALLOWED_CATEGORIES` 只保留 4 个榜单（性能不变），
+garden 补采改为可选（`AMAZON_BS_GARDEN_PASS=1`），默认不再重复抓取。

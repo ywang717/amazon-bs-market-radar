@@ -104,6 +104,7 @@ def _clean_text(value: Any) -> str | None:
 
 
 _CENTS_ONLY_PRICE = re.compile(r"^\$?(\d{5,})$")
+_FOREIGN_CURRENCY = re.compile(r"\b(?:JPY|CNY|EUR|GBP|CAD|AUD|INR)\b|[¥€£￥]")
 
 
 def _normalize_price_text(value: Any) -> str | None:
@@ -115,6 +116,9 @@ def _normalize_price_text(value: Any) -> str | None:
     """
     cleaned = _clean_text(value)
     if not cleaned:
+        return None
+    if _FOREIGN_CURRENCY.search(cleaned):
+        # A localised storefront (JPY/EUR/GBP) is a collection failure, not a price.
         return None
     match = _CENTS_ONLY_PRICE.fullmatch(cleaned)
     if match:
@@ -1363,10 +1367,24 @@ def _collect_attempt(
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[str], list[dict[str, Any]], list[dict[str, Any]]]:
     """Collect, price-verify, and strictly validate one ephemeral context."""
     results: list[dict[str, Any]] = []
-    context = browser.new_context(user_agent=(
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"
-    ))
+    context = browser.new_context(
+        user_agent=(
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"
+        ),
+        locale="en-US",
+        timezone_id="America/Los_Angeles",
+        extra_http_headers={"Accept-Language": "en-US,en;q=0.9"},
+    )
+    # Amazon picks currency/language from the exit IP; pin the US storefront so
+    # prices stay in USD and links do not redirect to /-/zh/ or JPY.
+    try:
+        context.add_cookies([
+            {"name": "i18n-prefs", "value": "USD", "domain": ".amazon.com", "path": "/"},
+            {"name": "lc-main", "value": "en_US", "domain": ".amazon.com", "path": "/"},
+        ])
+    except Exception:
+        pass
     try:
         for source in config["sources"]:
             if not source.get("active"):

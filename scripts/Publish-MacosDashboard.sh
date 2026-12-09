@@ -91,6 +91,9 @@ echo "publish finished"
 
 # After a successful publish, refresh the 庭院与花园 categories as a best-effort
 # extra pass. It disables itself when publishing that content hits a quota limit.
-if [ "${AMAZON_BS_SKIP_GARDEN:-0}" != "1" ]; then
+# The scheduled capture already covers every configured source (which includes
+# the 庭院与花园 categories), so the separate garden pass is opt-in only:
+#   AMAZON_BS_GARDEN_PASS=1 scripts/Publish-MacosDashboard.sh
+if [ "${AMAZON_BS_GARDEN_PASS:-0}" = "1" ]; then
   "$PROJECT_ROOT/scripts/Update-GardenContent.sh" || echo "garden pass failed (ignored)" >&2
 fi
