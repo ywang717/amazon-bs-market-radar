@@ -91,7 +91,26 @@ def main() -> int:
                 handle.write(body)
             written += 1
 
-        index = {"generatedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "categories": CATEGORIES}
+        # The public API strips product metadata, but brand / product-type UI needs it.
+        metadata = subprocess.run(
+            ["npx", "wrangler", "d1", "execute", "DB", "--local",
+             "--config", "dist/server/wrangler.json", "--persist-to", args.state,
+             "--json", "--command", "SELECT asin, marketplace, product_type, normalized_brand, raw_brand FROM product_metadata"],
+            cwd=WEB, capture_output=True, text=True,
+        )
+        if metadata.returncode == 0:
+            try:
+                payload = json.loads(metadata.stdout)
+                rows = payload[0]["results"] if isinstance(payload, list) else payload["results"]
+                with open(os.path.join(args.out, "product-metadata.json"), "w", encoding="utf-8") as handle:
+                    json.dump(rows, handle, ensure_ascii=False)
+                written += 1
+            except Exception as exc:  # noqa: BLE001
+                print(f"metadata export failed: {exc}", file=sys.stderr)
+        else:
+            print("metadata export command failed", file=sys.stderr)
+
+        index = {"generatedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "categories": CATEGORIES, "withMetadata": True}
         with open(os.path.join(args.out, "index.json"), "w", encoding="utf-8") as handle:
             json.dump(index, handle)
         written += 1
