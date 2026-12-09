@@ -245,3 +245,15 @@ garden 补采改为可选（`AMAZON_BS_GARDEN_PASS=1`），默认不再重复抓
 实测：8 个主页面 × 6 轮 = 48 次请求，**0 次 1102，全部由 KV 命中**。
 局限：产品详情页（`/products/<ASIN>`）和客户端 RSC 跳转仍走 SSR，偶尔可能 1102；
 需要的话可以再扩预渲染清单，或升级 Workers Paid。
+
+## 客户端渲染迁移（方案 B，进行中）
+
+免费额度下无法在请求里做 SSR，目标是把数据变成静态资产、页面在浏览器里渲染：
+
+1. **数据层（已实现）**：`scripts/export_client_data.py` 用线上 D1 的本地副本
+   导出 `/api/public/overview` 与各品类 `/api/public/rankings`，写到
+   `web/dist/client/data/*.json`，随 `wrangler deploy` 作为静态资产发布（走 ASSETS，不占 KV 写额度）。
+2. **待完成**：把 `app/page.tsx`、`app/market`、`app/products`、`app/brands`、
+   `app/rankings`、`app/reports`、`app/analysis`、`app/insights` 改为客户端组件，
+   从 `/data/*.json` 取数并用现有 UI 组件渲染；站内链接改为整页跳转。
+3. 完成后 Worker 不再需要请求期 SSR，免费额度即可支撑，且交互不再依赖 KV 预渲染。
