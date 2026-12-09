@@ -3,7 +3,7 @@ import { loadLiveDashboard } from "@/lib/live-dashboard-data";
 import { MarketContext } from "../components/MarketContext";
 import { PageHeader } from "../components/PageHeader";
 import { DashboardDataNotices } from "../components/DashboardDataNotices";
-import { buildAnalyticalCategory, buildClassificationCoverage } from "@/lib/ui-intelligence";
+import { buildAnalyticalCategory, buildBrandCoverage, buildClassificationCoverage } from "@/lib/ui-intelligence";
 import { marketContextLabels, resolvePageMarketContext } from "@/lib/market-context";
 
 export const metadata: Metadata = { title: "数据状态", description: "查看当前市场日、完整市场日、Top30 完整度和字段覆盖率。", alternates: { canonical: "/insights" } };
@@ -19,6 +19,7 @@ export default async function DataStatusPage({ searchParams }: { searchParams?: 
   const ready = rawCategory.quality.complete;
   const latestSnapshotComplete = rawCategory.latestSnapshotComplete;
   const classification = buildClassificationCoverage(rawCategory.observations, data.productMetadata);
+  const brandCoverage = buildBrandCoverage(rawCategory.observations, data.productMetadata);
   const contextDays = category.history ?? [];
   const items = [
     ["最近 Snapshot", data.latestSnapshotDate, data.observedAt],
@@ -29,6 +30,7 @@ export default async function DataStatusPage({ searchParams }: { searchParams?: 
     ["价格覆盖率", `${rawCategory.priceCoverage.percent}%`, `${rawCategory.priceCoverage.present} / ${rawCategory.priceCoverage.total}`],
     ["星级覆盖率", `${rawCategory.ratingCoverage.percent}%`, `${rawCategory.ratingCoverage.present} / ${rawCategory.ratingCoverage.total}`],
     ["评论数覆盖率", `${rawCategory.reviewsCoverage.percent}%`, `${rawCategory.reviewsCoverage.present} / ${rawCategory.reviewsCoverage.total}`],
+    ["品牌覆盖率", `${brandCoverage.percent}%`, `${brandCoverage.verified} / ${brandCoverage.total} 已可靠识别品牌`],
     ["分类覆盖率", `${classification.percent}%`, `${classification.classified} / ${classification.total} 已可靠分类`],
     ["未分类商品", String(classification.unknown), "保留在原始榜单，不进入整机分析"],
     ["分析就绪", ready ? "是" : "否", ready ? "当前市场日通过完整性校验" : "需要完整 Top30"],

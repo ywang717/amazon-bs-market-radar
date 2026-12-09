@@ -138,22 +138,18 @@ def main() -> int:
                     open(path, "w", encoding="utf-8").write(body)
                     docs.append({"key": "page:" + target, "file": path})
                     have_doc.add(target)
-                    # harvest links from the rendered document
-                    for href in re.findall(r'href="(/[^"#]*)"', body):
-                        if href.startswith("/_next") or href.startswith("/api"):
-                            continue
-                        if href not in have_doc and href not in pending_docs:
-                            pending_docs.append(href)
-                        if href not in have_rsc and href not in pending_rsc:
-                            pending_rsc.append(href)
-                        base_route, _, query = href.partition("?")
-                        params = dict(pair.split("=", 1) for pair in query.split("&") if "=" in pair)
-                        for variant in VARIANTS:
-                            merged = {**params, **variant}
-                            query_string = "&".join(f"{k}={v}" for k, v in merged.items())
-                            candidate = base_route + ("?" + query_string if query_string else "")
-                            if candidate not in have_rsc and candidate not in pending_rsc:
-                                pending_rsc.append(candidate)
+                    # KV free plan allows ~1000 writes/day, so the scheduled
+                    # capture only refreshes the canonical page set (routes x
+                    # categories x segments). Deep links and query variants fall
+                    # back to the normalised KV key or to SSR.
+                    if os.environ.get("PRERENDER_HARVEST") == "1":
+                        for href in re.findall(r'href="(/[^"#]*)"', body):
+                            if href.startswith("/_next") or href.startswith("/api"):
+                                continue
+                            if href not in have_doc and href not in pending_docs:
+                                pending_docs.append(href)
+                            if href not in have_rsc and href not in pending_rsc:
+                                pending_rsc.append(href)
                 pending_docs.remove(target)
                 processed += 1
                 if processed % 25 == 0:

@@ -69,6 +69,19 @@ export function buildAnalyticalCategory<T extends IntelligenceCategoryRow & { hi
   };
 }
 
+export function buildBrandCoverage(observations: Observation[], metadata: ProductMetadata[]) {
+  const brandByAsin = new Map(metadata.map(({ asin, normalizedBrand }) => [asin, normalizedBrand]));
+  const verified = observations.filter(({ asin }) => {
+    const brand = brandByAsin.get(asin);
+    return typeof brand === "string" && brand.trim().length > 0 && brand !== "Unknown";
+  }).length;
+  return {
+    total: observations.length,
+    verified,
+    percent: observations.length ? Math.round(verified / observations.length * 1000) / 10 : 0,
+  };
+}
+
 export function buildClassificationCoverage(observations: Observation[], metadata: ProductMetadata[]) {
   const typeByAsin = new Map(metadata.map(({ asin, productType }) => [asin, productType]));
   const productTypes = observations.map(({ asin }) => typeByAsin.get(asin) ?? "unknown");
