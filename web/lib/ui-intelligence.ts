@@ -627,6 +627,7 @@ export function buildBrandStructure(observations: Observation[], metadata: Produ
   const top3Seats = verified.slice(0, 3).reduce((sum, row) => sum + row.currentSeats, 0);
   return {
     rows,
+    brandCount: verified.length,
     denominator,
     top3Concentration: denominator ? Math.round(top3Seats / denominator * 1000) / 10 : null,
   };
@@ -712,14 +713,48 @@ export function buildProductTypeStructure(history: TrendDay[], metadata: Product
 export const WORTH_STUDY_MAX_REVIEWS = 100;
 export const WORTH_STUDY_MIN_RANK_GAIN = 10;
 
+// Research candidates: either a low-review product sitting in the raw Top10, or a
+// product whose 7-day rank gain is at least 10 places. Both keep an explicit
+// score and reason so the card explains why it was selected.
+export const WORTH_STUDY_WEIGHTS = { rank: 0.3, growth: 0.25, reviews: 0.2, persistence: 0.15, price: 0.1 } as const;
+
 export function buildWorthStudyingProducts(rows: ProductIntelligenceRow[]) {
   return rows
     .flatMap((row) => {
-      if (row.reviews === null || row.reviews > WORTH_STUDY_MAX_REVIEWS || row.delta === null || row.delta < WORTH_STUDY_MIN_RANK_GAIN) return [];
-      const enteredTop10 = row.rank <= 10 && row.previousRank !== null && row.previousRank > 10;
-      return [{ ...row, delta: row.delta, reason: enteredTop10 ? "低评论 · 快速进入 Top10" : "低评论 · 排名快速上升" }];
+      const lowReviewTop10 = row.reviews !== null && row.reviews <= WORTH_STUDY_MAX_REVIEWS && row.rank <= 10;
+      const gain = Math.max(row.delta ?? 0, row.sevenDayDelta ?? 0);
+      // PRD rule: 7D gain >= 10; fall back to the 1D gain while 7D history is thin.
+      const fastRiser = gain >= WORTH_STUDY_MIN_RANK_GAIN;
+      if (!lowReviewTop10 && !fastRiser) return [];
+      const clamp = (value: number) => Math.max(0, Math.min(1, value));
+      const rankScore = clamp((31 - row.rank) / 30);
+      const growthScore = clamp(gain / 20);
+      const reviewScore = row.reviews === null ? 0 : clamp(1 - Math.min(row.reviews, 1000) / 1000);
+      const persistenceScore = clamp((row.presencePercent ?? 0) / 100);
+      const priceScore = row.priceQuality === "normal" ? 1 : 0.4;
+      const score = Math.round((
+        rankScore * WORTH_STUDY_WEIGHTS.rank +
+        growthScore * WORTH_STUDY_WEIGHTS.growth +
+        reviewScore * WORTH_STUDY_WEIGHTS.reviews +
+        persistenceScore * WORTH_STUDY_WEIGHTS.persistence +
+        priceScore * WORTH_STUDY_WEIGHTS.price
+      ) * 1000) / 10;
+      const reasons: string[] = [];
+      if (lowReviewTop10) reasons.push(`评论 ${row.reviews} ≤ 100 且位于 Top10（#${row.rank}）`);
+      if (fastRiser) {
+        reasons.push(row.sevenDayDelta !== null && row.sevenDayDelta >= WORTH_STUDY_MIN_RANK_GAIN
+          ? `7D 排名上升 ${row.sevenDayDelta} 位`
+          : `1D 排名上升 ${row.delta} 位`);
+      }
+      return [{
+        ...row,
+        delta: row.delta ?? row.sevenDayDelta ?? 0,
+        score,
+        reason: reasons.join("；"),
+        evidenceNote: `评论 ${row.reviews ?? "—"} · 1D 变化 ${row.delta ?? "—"} · 7D 变化 ${row.sevenDayDelta ?? "—"} · 在榜 ${row.presenceDays}/${row.presenceWindowDays}`,
+      }];
     })
-    .toSorted((left, right) => right.delta - left.delta || left.rank - right.rank)
+    .toSorted((left, right) => right.score - left.score || left.rank - right.rank)
     .slice(0, 5);
 }
 

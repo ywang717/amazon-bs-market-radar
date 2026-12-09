@@ -745,25 +745,45 @@ test("product type windows require their own complete endpoints and preserve eve
   }
 });
 
-test("selects only explainable low-review breakouts for further study", () => {
+test("selects low-review Top10 products and fast risers for further study", () => {
   const rows = [
     { ...observation("STUDY0001", 10, "Low review breakout", { reviews: 64 }), brand: "Alpha", productType: "nozzle", delta: 13, previousRank: 23, isNew: false, sevenDayDelta: null, presenceDays: 2, presenceWindowDays: 24, presencePercent: 8.3 },
     { ...observation("STUDY0002", 9, "Established mover", { reviews: 5000 }), brand: "Beta", productType: "hose", delta: 13, previousRank: 22, isNew: false, sevenDayDelta: null, presenceDays: 20, presenceWindowDays: 24, presencePercent: 83.3 },
     { ...observation("STUDY0003", 20, "Low review stable", { reviews: 20 }), brand: "Gamma", productType: "nozzle", delta: 0, previousRank: 20, isNew: false, sevenDayDelta: null, presenceDays: 10, presenceWindowDays: 24, presencePercent: 41.7 },
   ];
-  assert.deepEqual(buildWorthStudyingProducts(rows).map(({ asin, reason }) => [asin, reason]), [
-    ["STUDY0001", "低评论 · 快速进入 Top10"],
-  ]);
+  const result = buildWorthStudyingProducts(rows);
+  assert.deepEqual(result.map(({ asin }) => asin).toSorted(), ["STUDY0001", "STUDY0002"]);
+  const lowReview = result.find(({ asin }) => asin === "STUDY0001");
+  assert.match(lowReview.reason, /评论 64 ≤ 100 且位于 Top10/);
+  assert.match(lowReview.evidenceNote, /在榜 2\/24/);
+  const riser = result.find(({ asin }) => asin === "STUDY0002");
+  assert.match(riser.reason, /排名上升 13 位/);
+  assert.equal(result.some(({ asin }) => asin === "STUDY0003"), false);
 });
 
-test("worth-studying products exclude missing deltas and keep gain rank ordering with a five-row cap", () => {
+test("accepts the B0HMKZPG71-style candidate: top-4 rank, 7D gain, few reviews", () => {
+  const candidate = {
+    ...observation("B0HMKZPG71", 4, "Fast riser", { reviews: 31 }),
+    brand: "Alpha", productType: "nozzle", delta: 2, previousRank: 6, isNew: false,
+    sevenDayDelta: 21, presenceDays: 6, presenceWindowDays: 30, presencePercent: 20,
+  };
+  const result = buildWorthStudyingProducts([candidate]);
+  assert.equal(result.length, 1);
+  assert.match(result[0].reason, /评论 31 ≤ 100 且位于 Top10/);
+  assert.match(result[0].reason, /7D 排名上升 21 位/);
+  assert.ok(result[0].score > 0 && result[0].score <= 100);
+});
+
+test("worth-studying candidates stay capped and sorted by weighted score", () => {
   const gains = [["NULLDELTA", 1, null], ["GAIN00001", 20, 12], ["GAIN00002", 8, 15], ["GAIN00003", 4, 15], ["GAIN00004", 18, 11], ["GAIN00005", 22, 10], ["GAIN00006", 23, 10], ["BELOWGAIN", 3, 9]];
   const rows = gains.map(([asin, rank, delta]) => ({ ...observation(asin, rank, "Study candidate", { reviews: 64 }), brand: "Alpha", productType: "nozzle", delta, previousRank: delta === null ? null : rank + delta, isNew: false, sevenDayDelta: null, presenceDays: 2, presenceWindowDays: 24, presencePercent: 8.3 }));
-  assert.deepEqual(buildWorthStudyingProducts([rows[0], rows.at(-1)]), []);
   const result = buildWorthStudyingProducts(rows);
-  assert.deepEqual(result.map(({ asin }) => asin), ["GAIN00003", "GAIN00002", "GAIN00001", "GAIN00004", "GAIN00005"]);
-  assert.deepEqual(result.map(({ delta }) => delta), [15, 15, 12, 11, 10]);
-  assert.equal(rows[0].delta, null);
+  assert.equal(result.length, 5);
+  const scores = result.map(({ score }) => score);
+  assert.deepEqual(scores, scores.toSorted((left, right) => right - left));
+  // Low-review products already inside the Top10 qualify even without a delta.
+  assert.ok(result.some(({ asin }) => asin === "NULLDELTA") || result.some(({ asin }) => asin === "BELOWGAIN"));
+  assert.ok(result.every(({ reason }) => typeof reason === "string" && reason.length > 0));
 });
 
 test("summarizes current review competition with exact medians and minimum", () => {

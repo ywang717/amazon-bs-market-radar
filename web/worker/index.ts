@@ -6,38 +6,57 @@ import handler from "vinext/server/app-router-entry";
 // Pre-rendered pages: the daily job renders the dashboard locally and stores the
 // HTML in KV, so a page view costs a single KV read instead of a full React
 // server render (which exceeds the Workers free plan's 10ms CPU budget).
+interface PregenStore {
+  get(key: string): Promise<string | null>;
+}
+
 const PREGEN_ROUTES = new Set(["/", "/market", "/products", "/brands", "/rankings", "/reports", "/analysis", "/insights", "/garden"]);
 const KEEP_PARAMS = new Set(["category", "segment"]);
+// RSC lookups keep the parameters that actually change the rendered view, so a
+// button that only sets one of these can still hit a pre-rendered payload.
+const KEEP_RSC_PARAMS = new Set(["category", "segment", "analysis_mode", "view", "signal_level", "window"]);
 
-function pregenKey(url: URL, exact: boolean): string {
+function pregenKey(url: URL, exact: boolean, rsc = false): string {
   if (!PREGEN_ROUTES.has(url.pathname)) return "";
   const params = new URLSearchParams();
   for (const [name, value] of url.searchParams) {
-    if (exact || KEEP_PARAMS.has(name)) params.append(name, value);
+    if (exact) params.append(name, value);
+    else if (rsc ? KEEP_RSC_PARAMS.has(name) : KEEP_PARAMS.has(name)) params.append(name, value);
   }
   const query = params.toString();
-  return `page:${url.pathname}${query ? `?${query}` : ""}`;
+  const prefix = rsc ? "rsc" : "page";
+  return `${prefix}:${url.pathname}${query ? `?${query}` : ""}`;
+}
+
+function isRscRequest(request: Request, url: URL): boolean {
+  return url.searchParams.has("_rsc") || (request.headers.get("rsc") ?? "") === "1";
 }
 
 async function servePregen(request: Request, env: Env): Promise<Response | null> {
   if (request.method !== "GET") return null;
-  const store = (env as { PREGEN?: KVNamespace }).PREGEN;
+  const store = (env as { PREGEN?: PregenStore }).PREGEN;
   if (!store) return null;
   const url = new URL(request.url);
   if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/_next/")) return null;
-  if (url.searchParams.has("_rsc") || (request.headers.get("rsc") ?? "") === "1") return null;
-  if (!(request.headers.get("accept") ?? "").includes("text/html")) return null;
+  const rsc = isRscRequest(request, url);
+  if (!rsc && !(request.headers.get("accept") ?? "").includes("text/html")) return null;
 
-  const exactKey = pregenKey(url, true);
+  // The RSC payload is what client-side navigation fetches; serve the cached
+  // flight payload so links and buttons keep working without a server render.
+  const params = new URLSearchParams(url.searchParams);
+  params.delete("_rsc");
+  const clean = new URL(url.toString());
+  clean.search = params.toString();
+  const exactKey = pregenKey(clean, true, rsc);
   if (!exactKey) return null;
-  let html = await store.get(exactKey);
-  if (!html) html = await store.get(pregenKey(url, false));
-  if (!html) return null;
-  return new Response(html, {
+  let body = await store.get(exactKey);
+  if (!body) body = await store.get(pregenKey(clean, false, rsc));
+  if (!body) return null;
+  return new Response(body, {
     headers: {
-      "content-type": "text/html; charset=utf-8",
+      "content-type": rsc ? "text/x-component; charset=utf-8" : "text/html; charset=utf-8",
       "cache-control": "public, max-age=60, stale-while-revalidate=300",
-      "x-pregen": "1",
+      "x-pregen": rsc ? "rsc" : "1",
     },
   });
 }
@@ -47,7 +66,7 @@ interface Env {
   DB: D1Database;
   REPORTS: R2Bucket;
   SYNC_SECRET?: string;
-  PREGEN?: KVNamespace;
+  PREGEN?: PregenStore;
   IMAGES: {
     input(stream: ReadableStream): {
       transform(options: Record<string, unknown>): {

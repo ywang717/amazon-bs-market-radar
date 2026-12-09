@@ -41,7 +41,19 @@ export default async function Home({ searchParams }: { searchParams?: Promise<Re
   }).filter((row) => row.verified && row.delta !== 0).slice(0, 3);
   const highSignals = signals.filter(({ level }) => level === "high").length;
   const watchSignals = signals.filter(({ level }) => level === "watch").length;
-  const displayedSignals = (signalGroups.alerts.length ? signalGroups.alerts : signalGroups.activity).slice(0, 5);
+  // One card per ASIN: alerts about the same product collapse into a single card,
+  // while the raw event count is reported separately.
+  const rankSignalEvents = (signalGroups.alerts.length ? signalGroups.alerts : signalGroups.activity);
+  const seenSignalAsins = new Set<string>();
+  const mergedSignals = rankSignalEvents.filter((signal) => {
+    if (!signal.asin) return true;
+    if (seenSignalAsins.has(signal.asin)) return false;
+    seenSignalAsins.add(signal.asin);
+    return true;
+  });
+  const displayedSignals = mergedSignals.slice(0, 5);
+  const signalEventCount = rankSignalEvents.length;
+  const signalAsinCount = new Set(rankSignalEvents.map((signal) => signal.asin).filter(Boolean)).size;
   const brandStructure = buildBrandStructure(category.observations, data.productMetadata);
   const top3Share = brandStructure.top3Concentration;
   const trendDays = (category.history ?? []).slice(-8).map((day) => {
@@ -96,7 +108,7 @@ export default async function Home({ searchParams }: { searchParams?: Promise<Re
     </DecisionHero>
 
     <section className="sectionBlock signalSection">
-      <div className="sectionHeading"><div><h2>{signalGroups.alerts.length ? "今日需要关注" : "市场动态"}</h2><p>只展示当前市场中优先级最高的 {displayedSignals.length} 条变化</p></div><ContextLink href="/market" target="_top">查看全部 →</ContextLink></div>
+      <div className="sectionHeading"><div><h2>{signalGroups.alerts.length ? "今日需要关注" : "市场动态"}</h2><p>{signalEventCount} 条事件 · {signalAsinCount} 个商品 · 展示 {displayedSignals.length} 张卡片（同一商品已合并）</p></div><ContextLink href="/market" target="_top">查看全部 →</ContextLink></div>
       {displayedSignals.length ? <div className="signalStack">
         <SignalCard signal={displayedSignals[0]} context={context} marketDate={rawCategory.marketDate} featured />
         {displayedSignals.length > 1 && <div className="secondarySignalGrid">{displayedSignals.slice(1).map((signal) => <SignalCard signal={signal} context={context} marketDate={rawCategory.marketDate} key={`${signal.kind}-${signal.asin ?? signal.brand}`} />)}</div>}
@@ -135,7 +147,8 @@ export default async function Home({ searchParams }: { searchParams?: Promise<Re
         {overviewCategories.map((row) => {
           const leader = row.observations.find(({ rank }) => rank === 1);
           const status = !row.available ? "暂无数据" : row.complete ? "完整" : "部分数据";
-          const href = `/?${serializeMarketContext({ marketplace: context.marketplace, category: row.key, segment: resolveSegmentForCategory("overview", row.key) }, { date: row.marketDate })}`;
+          // "进入榜单" must land on the rankings view for that category, not back on the overview.
+          const href = `/rankings?${serializeMarketContext({ marketplace: context.marketplace, category: row.key, segment: resolveSegmentForCategory("rankings", row.key) }, { date: row.marketDate })}`;
           return <article className="summarySurface overviewCategoryCard" key={row.key}>
             <div className="overviewCategoryHeader"><h3>{row.label}</h3><span className={status === "完整" ? "categoryStatusGood" : "categoryStatusWarning"}>{status}</span></div>
             <p className="overviewCategoryDate">市场日 {row.marketDate || "—"}</p>

@@ -341,7 +341,8 @@ test("renders the four monitored category summaries on the overview", async () =
   assert.match(html, /class="overviewCategoryGrid"/);
   for (const label of ["高压清洗机", "污水泵", "高压清洗机配件", "花园软管"]) assert.match(html, new RegExp(label));
   assert.match(html, /市场日(?: <!-- -->)?2026-08-13/);
-  assert.match(html, /href="\/\?date=2026-08-13&amp;category=garden_hoses&amp;segment=all"/);
+  // "进入榜单" now opens the rankings view for that category (was the overview).
+  assert.match(html, /href="\/rankings\?date=2026-08-13&amp;category=garden_hoses&amp;segment=all"/);
 });
 
 test("serves Garden Hoses through the main market pages and product drill-down", async () => {

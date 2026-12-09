@@ -22,7 +22,7 @@ export default async function BrandsPage({ searchParams }: { searchParams?: Prom
     ? buildBrandMovement({ current: category.observations, previous: category.previousObservations ?? [], metadata: data.productMetadata }).filter(({ verified }) => verified)
     : [];
   const trendReady = (category.history?.length ?? 0) >= 8;
-  const structure = buildBrandStructure(category.observations, data.productMetadata);
+  const structure = buildBrandStructure(category.observations, data.productMetadata, 500);
   const sevenDayByBrand = new Map(sevenDayMovements.map((row) => [row.brand, row]));
   const oneDayByBrand = new Map(oneDayMovements.map((row) => [row.brand, row]));
   const structureBrandNames = new Set(structure.rows.map(({ brand }) => brand));
@@ -52,7 +52,7 @@ export default async function BrandsPage({ searchParams }: { searchParams?: Prom
   const historyHref = (mode: "30" | "all") => `/brands?${serializeMarketContext(context, mode === "all" ? { date: rawCategory.marketDate, history: "all" } : { date: rawCategory.marketDate })}`;
 
   return <WorkspaceShell className="brandsWorkspace" context={context} marketDate={rawCategory.marketDate} validMarketDates={rawCategory.validMarketDates} page="brands" eyebrow="品牌结构" title="品牌" description={`观察 ${labels.category} · ${labels.segment} 在 Top30 中的品牌席位、头部存在与变化。`}
-    evidence={<EvidenceRail items={[{ label: "Top30 品牌数", value: structure.rows.length }, { label: "Top3 集中度", value: structure.top3Concentration === null ? "—" : `${structure.top3Concentration}%` }, { label: "7D 趋势", value: trendReady ? "可用" : "积累中", tone: trendReady ? "good" : "warning" }]} />}
+    evidence={<EvidenceRail items={[{ label: "Top30 品牌数", value: structure.brandCount }, { label: "Top3 集中度", value: structure.top3Concentration === null ? "—" : `${structure.top3Concentration}%` }, { label: "7D 趋势", value: trendReady ? "可用" : "积累中", tone: trendReady ? "good" : "warning" }]} />}
   >
     <DashboardDataNotices source={data.source} metadataAvailable={data.metadataAvailable} />
     <section className="brandPresenceSurface">

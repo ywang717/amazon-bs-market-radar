@@ -78,7 +78,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
     </section>
 
     <section className="productDetailLower">
-      <article className="panel"><div className="panelHead"><div><h2>时间线事件</h2><p>只记录可验证的排名、价格和优惠变化</p></div></div><ul className="timelineEventList">{timeline.events.slice(-8).map((event, index) => <TimelineEvent kind={event.kind} date={event.marketDate} detail={event.detail} key={`${event.marketDate}-${event.kind}-${index}`} />)}</ul></article>
+      <article className="panel"><div className="panelHead"><div><h2>时间线事件</h2><p>只记录可验证的排名、价格和优惠变化</p></div></div><ul className="timelineEventList">{[...timeline.events].reverse().slice(0, 8).map((event, index) => <TimelineEvent kind={event.kind} date={event.marketDate} detail={event.detail} key={`${event.marketDate}-${event.kind}-${index}`} />)}</ul></article>
       <article className="panel detailList"><h2>在榜与评论</h2><dl><div><dt>市场日</dt><dd>{marketDate}</dd></div><div><dt>当前层级</dt><dd>{currentObservation ? currentObservation.rank <= 10 ? "Top10" : "Top30" : "已退出 Top30"}</dd></div><div><dt>星级</dt><dd>{currentObservation ? formatRating(currentObservation.rating) : "—"}</dd></div><div><dt>评论数</dt><dd>{currentObservation ? formatExactNumber(currentObservation.reviews) : "—"}</dd></div>{!currentObservation && <div><dt>最后在榜观测</dt><dd>{timelineStatus.lastListedMarketDate ?? "—"}</dd></div>}</dl><p>缺失字段不插值、不猜测。</p></article>
     </section>
 
