@@ -1,6 +1,5 @@
 "use client";
 
-import type { Metadata } from "next";
 import { loadLiveDashboard, type DashboardView } from "@/lib/live-dashboard-data";
 import { createClientDashboardStore, loadClientDashboardData } from "@/lib/client-store";
 import { useEffect, useState } from "react";
@@ -29,7 +28,7 @@ export default function RankingsClient() {
       .then((view) => { if (!cancelled) setData(view); })
       .catch(() => { if (!cancelled) setFailed(true); });
     return () => { cancelled = true; };
-  }, []);
+  }, [requestedDate]);
   if (failed) return <section className="sectionBlock"><EmptyState description="数据加载失败，请刷新重试。" /></section>;
   if (!data) return <section className="sectionBlock"><p className="sourceNotice" role="status">正在加载市场数据…</p></section>;
   const rawCategory = data.overviewCategoryRows.find((row) => row.key === context.category)!;

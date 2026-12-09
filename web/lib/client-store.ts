@@ -1,5 +1,4 @@
 import type { CategoryKey } from "./catalog";
-import type { Observation } from "./analytics";
 import {
   normalizeObservationRow,
   normalizeProductMetadataRow,

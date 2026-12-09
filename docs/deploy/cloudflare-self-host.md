@@ -271,3 +271,19 @@ garden 补采改为可选（`AMAZON_BS_GARDEN_PASS=1`），默认不再重复抓
 
 发布顺序必须是：**build → export_client_data.py → deploy --deploy-only**
 （`npm run build` 会清空 `dist/client/data`）。
+
+## 客户端渲染完成（2026-12-09）
+
+九个页面（总览、市场、产品、品牌、榜单、报告、分析、数据状态、产品详情）全部改为
+「轻量服务端壳 + 浏览器渲染」：
+
+- 数据来自 `/data/*.json` 静态资产（`scripts/export_client_data.py` 从线上 D1 导出）
+- 页面组件 `*Client.tsx` 复用原有 `loadLiveDashboard` / `loadLiveProduct` 与全部 UI 组件
+- Worker 侧的 D1 访问通过 `registerDefaultDashboardStore` + `registerWorkerDb` 注入，
+  浏览器包不再引用 `cloudflare:workers`
+- 旧的 KV 预渲染路径已删除（`PREGEN` 绑定、prerender 脚本）
+
+每日流程：`采集 → 发布 → scripts/Refresh-ClientData.sh（导出 JSON + 部署资产）`
+
+验证：9 条路由 + 1 个历史日期深链全部无 JS/HTTP 错误；市场页
+「两日比较 / 区间分析 / 单日 / 切换品类」状态与 URL 均正确更新。

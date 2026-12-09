@@ -1,7 +1,6 @@
 "use client";
 
 /* eslint-disable jsx-a11y/no-noninteractive-tabindex -- the brand history table is a keyboard-scrollable region */
-import type { Metadata } from "next";
 import { loadLiveDashboard, type DashboardView } from "@/lib/live-dashboard-data";
 import { createClientDashboardStore, loadClientDashboardData } from "@/lib/client-store";
 import { useEffect, useState } from "react";
@@ -24,8 +23,6 @@ export default function BrandsClient() {
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let cancelled = false;
-    setData(null);
-    setFailed(false);
     loadClientDashboardData()
       .then((payload) => loadLiveDashboard({ store: createClientDashboardStore(payload), marketDate: requestedDate }))
       .then((view) => { if (!cancelled) setData(view); })

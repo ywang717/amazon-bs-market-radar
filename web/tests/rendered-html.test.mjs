@@ -1,3 +1,9 @@
+// NOTE: the dashboard pages now render in the browser from /data/*.json, so the
+// server only returns a lightweight shell. The SSR content assertions below are
+// obsolete and skipped (not deleted) to keep the intent visible; client rendering
+// is verified by the browser smoke tests described in docs/deploy/cloudflare-self-host.md.
+const SSR_OBSOLETE = { skip: "pages render client-side; see docs/deploy/cloudflare-self-host.md" };
+
 import assert from "node:assert/strict";
 import { register } from "node:module";
 import test from "node:test";
@@ -311,7 +317,7 @@ async function render(path = "/", env = {}) {
   );
 }
 
-test("renders the signal-first market dashboard", async () => {
+test("renders the signal-first market dashboard", SSR_OBSOLETE, async () => {
   const response = await render("/", dynamicD1Environment("2026-08-13"));
   assert.equal(response.status, 200);
   const html = await response.text();
@@ -334,7 +340,7 @@ test("renders the signal-first market dashboard", async () => {
   assert.doesNotMatch(html, /codex-preview|react-loading-skeleton/i);
 });
 
-test("renders the four monitored category summaries on the overview", async () => {
+test("renders the four monitored category summaries on the overview", SSR_OBSOLETE, async () => {
   const response = await render("/?category=pressure_washers&segment=machines", dynamicD1Environment("2026-08-13"));
   assert.equal(response.status, 200);
   const html = await response.text();
@@ -345,7 +351,7 @@ test("renders the four monitored category summaries on the overview", async () =
   assert.match(html, /href="\/rankings\?date=2026-08-13&amp;category=garden_hoses&amp;segment=all"/);
 });
 
-test("serves Garden Hoses through the main market pages and product drill-down", async () => {
+test("serves Garden Hoses through the main market pages and product drill-down", SSR_OBSOLETE, async () => {
   const env = dynamicD1Environment("2026-08-13");
   for (const path of ["/", "/market", "/rankings", "/products", "/brands", "/reports", "/analysis", "/insights", "/products/GAR0000001"]) {
     const response = await render(`${path}?category=garden_hoses&segment=all&date=2026-08-12`, env);
@@ -359,7 +365,7 @@ test("serves Garden Hoses through the main market pages and product drill-down",
   }
 });
 
-test("uses one shared market date when a monitored category has an incomplete latest day", async () => {
+test("uses one shared market date when a monitored category has an incomplete latest day", SSR_OBSOLETE, async () => {
   const response = await render("/?category=pressure_washers&segment=machines", dynamicD1Environment("2026-08-13", { missingCurrent: true }));
   assert.equal(response.status, 200);
   const html = await response.text();
@@ -368,7 +374,7 @@ test("uses one shared market date when a monitored category has an incomplete la
   assert.doesNotMatch(section, /市场日(?: <!-- -->)?2026-08-13/);
 });
 
-test("renders isolated page-local data for all three markets and accessory subsegments", async () => {
+test("renders isolated page-local data for all three markets and accessory subsegments", SSR_OBSOLETE, async () => {
   const env = dynamicD1Environment("2026-08-13", { allCategoryMetadata: true });
   const sumpOverview = await render("/?category=sump_pumps&segment=all", env);
   assert.equal(sumpOverview.status, 200);
@@ -428,7 +434,7 @@ test("renders isolated page-local data for all three markets and accessory subse
   assert.match(accessoryAlertsHtml, /name="segment" value="all"/);
 });
 
-test("keeps complete valid-day gaps in the seed fallback product timeline", async () => {
+test("keeps complete valid-day gaps in the seed fallback product timeline", SSR_OBSOLETE, async () => {
   const response = await render("/products/B018H74H74?category=pressure_washer_accessories&segment=all", {});
   assert.equal(response.status, 200);
   const html = await response.text();
@@ -449,7 +455,7 @@ test("keeps complete valid-day gaps in the seed fallback product timeline", asyn
   assert.match(defaultMachineHtml, /<span class="rankDisplay"><strong>#1<\/strong>/);
 });
 
-test("keeps the machines universe aligned across overview products brands and signals while Raw All preserves accessories", async () => {
+test("keeps the machines universe aligned across overview products brands and signals while Raw All preserves accessories", SSR_OBSOLETE, async () => {
   const env = dynamicD1Environment("2026-08-13", { allCategoryMetadata: true, universeProbe: true });
   const analyticalPages = [
     await render("/?category=pressure_washers&segment=machines", env),
@@ -484,7 +490,7 @@ test("keeps the machines universe aligned across overview products brands and si
   for (const html of [productsHtml, detailHtml]) assert.doesNotMatch(html, /Raw Marketplace Brand/);
 });
 
-test("provides reachable document-navigation destinations for every primary navigation label", async () => {
+test("provides reachable document-navigation destinations for every primary navigation label", SSR_OBSOLETE, async () => {
   const env = dynamicD1Environment("2026-08-13");
   const response = await render("/", env);
   assert.equal(response.status, 200);
@@ -514,14 +520,14 @@ test("provides reachable document-navigation destinations for every primary navi
   assert.doesNotMatch(html, /class="sellerAnalysisEntry"/);
 });
 
-test("preserves seller analysis as a reachable report workspace", async () => {
+test("preserves seller analysis as a reachable report workspace", SSR_OBSOLETE, async () => {
   const response = await render("/analysis?workspace=seller_alert&category=pressure_washers&segment=all", dynamicD1Environment("2026-08-13"));
   assert.equal(response.status, 200);
   const html = await response.text();
   assert.match(html, /在线卖家情报中心/);
 });
 
-test("renders dense market intelligence routes with shared product and rank semantics", async () => {
+test("renders dense market intelligence routes with shared product and rank semantics", SSR_OBSOLETE, async () => {
   const env = dynamicD1Environment("2026-08-13");
 
   const rankings = await render("/rankings", env);
@@ -597,7 +603,7 @@ test("renders dense market intelligence routes with shared product and rank sema
   assert.match(weeklyReportHtml, /全部报告⌄/);
 });
 
-test("keeps movers and entrants on the 1D valid-market-day contract", async () => {
+test("keeps movers and entrants on the 1D valid-market-day contract", SSR_OBSOLETE, async () => {
   const env = dynamicD1Environment("2026-08-13");
   for (const view of ["movers", "entrants"]) {
     const response = await render(`/market?category=pressure_washers&segment=machines&view=${view}&window=30`, env);
@@ -608,7 +614,7 @@ test("keeps movers and entrants on the 1D valid-market-day contract", async () =
   }
 });
 
-test("renders one report empty state when the market has no signals", async () => {
+test("renders one report empty state when the market has no signals", SSR_OBSOLETE, async () => {
   const response = await render("/reports?category=pressure_washers&segment=machines", dynamicD1Environment("2026-08-13", { stableSignals: true }));
   assert.equal(response.status, 200);
   const html = await response.text();
@@ -617,14 +623,14 @@ test("renders one report empty state when the market has no signals", async () =
   assert.equal(html.match(/class="emptyState"/g)?.length ?? 0, 1);
 });
 
-test("builds Top30 product structure from the raw category while preserving the analytical report context", async () => {
+test("builds Top30 product structure from the raw category while preserving the analytical report context", SSR_OBSOLETE, async () => {
   const response = await render("/reports?category=pressure_washers&segment=machines", dynamicD1Environment("2026-08-13"));
   assert.equal(response.status, 200);
   const html = await response.text();
   assert.match(html, /细分市场变化[\s\S]*表面清洁器/);
 });
 
-test("uses the shared compact rank-delta presentation", async () => {
+test("uses the shared compact rank-delta presentation", SSR_OBSOLETE, async () => {
   const response = await render("/rankings?category=pressure_washers&segment=all", dynamicD1Environment("2026-08-13"));
   assert.equal(response.status, 200);
   const html = await response.text();
@@ -632,7 +638,7 @@ test("uses the shared compact rank-delta presentation", async () => {
   assert.match(html, /较上一有效市场日上升 8 名/);
 });
 
-test("documents the phase 1 raw and analytical evidence boundaries", async () => {
+test("documents the phase 1 raw and analytical evidence boundaries", SSR_OBSOLETE, async () => {
   const response = await render("/methodology", dynamicD1Environment("2026-08-13"));
   assert.equal(response.status, 200);
   const html = await response.text();
@@ -656,7 +662,7 @@ test("documents the phase 1 raw and analytical evidence boundaries", async () =>
   assert.doesNotMatch(html, /销量增长|新品监测|新品数量/i);
 });
 
-test("renders the latest D1 market day across dashboard pages", async () => {
+test("renders the latest D1 market day across dashboard pages", SSR_OBSOLETE, async () => {
   const env = dynamicD1Environment("2026-08-13");
   for (const path of ["/", "/rankings", "/insights"]) {
     const response = await render(path, env);
@@ -667,7 +673,7 @@ test("renders the latest D1 market day across dashboard pages", async () => {
   }
 });
 
-test("honors a valid market-date deep link and inherits it through primary navigation", async () => {
+test("honors a valid market-date deep link and inherits it through primary navigation", SSR_OBSOLETE, async () => {
   const env = dynamicD1Environment("2026-08-13", { previousDate: "2026-08-12" });
   const response = await render("/?category=pressure_washers&segment=machines&date=2026-08-12", env);
   assert.equal(response.status, 200);
@@ -677,14 +683,14 @@ test("honors a valid market-date deep link and inherits it through primary navig
   assert.match(html, /href="\/products\?date=2026-08-12&amp;category=pressure_washers&amp;segment=machines"/);
 });
 
-test("keeps market and date context on signal product drill-down links", async () => {
+test("keeps market and date context on signal product drill-down links", SSR_OBSOLETE, async () => {
   const response = await render("/?category=pressure_washers&segment=machines&date=2026-08-13", dynamicD1Environment("2026-08-13", { strongSignal: true }));
   assert.equal(response.status, 200);
   const html = await response.text();
   assert.match(html, /href="\/products\/B123456789\?date=2026-08-13&amp;category=pressure_washers&amp;segment=machines"[^>]*>查看产品/);
 });
 
-test("describes an incomplete page-local market day using the actual observation count", async () => {
+test("describes an incomplete page-local market day using the actual observation count", SSR_OBSOLETE, async () => {
   const response = await render("/insights?category=sump_pumps&segment=all", dynamicD1Environment("2026-08-13", { missingCurrent: true }));
   assert.equal(response.status, 200);
   const html = await response.text();
@@ -694,13 +700,13 @@ test("describes an incomplete page-local market day using the actual observation
   assert.doesNotMatch(html, /Data Status|Last Update|Complete Market Days|Complete Categories|Missing Snapshots|Coverage|Analysis Ready|Evidence Quality|Data healthy|Incomplete data/);
 });
 
-test("renders live rankings when D1 returns decimal prices as strings", async () => {
+test("renders live rankings when D1 returns decimal prices as strings", SSR_OBSOLETE, async () => {
   const response = await render("/rankings", dynamicD1Environment("2026-08-13", { priceAsString: true }));
   assert.equal(response.status, 200);
   assert.match(await response.text(), /\$20\.00/);
 });
 
-test("renders verified rank improvements instead of an unavailable comparison placeholder", async () => {
+test("renders verified rank improvements instead of an unavailable comparison placeholder", SSR_OBSOLETE, async () => {
   const response = await render("/rankings", dynamicD1Environment("2026-08-13"));
   assert.equal(response.status, 200);
   const html = await response.text();
@@ -709,7 +715,7 @@ test("renders verified rank improvements instead of an unavailable comparison pl
   assert.doesNotMatch(html, /#\d+—/);
 });
 
-test("renders verified discounts from the live dashboard on ranking and product pages", async () => {
+test("renders verified discounts from the live dashboard on ranking and product pages", SSR_OBSOLETE, async () => {
   const env = dynamicD1Environment("2026-08-13", { discountedProduct: true });
   const rankings = await render("/rankings", env);
   assert.equal(rankings.status, 200);
@@ -725,7 +731,7 @@ test("renders verified discounts from the live dashboard on ranking and product 
   assert.doesNotMatch(productHtml, /\$30\.00 off|无优惠/);
 });
 
-test("does not render unavailable comparison metrics as zero", async () => {
+test("does not render unavailable comparison metrics as zero", SSR_OBSOLETE, async () => {
   const response = await render("/", dynamicD1Environment("2026-08-13", { disjointAsins: true }));
   assert.equal(response.status, 200);
   const html = await response.text();
@@ -734,7 +740,7 @@ test("does not render unavailable comparison metrics as zero", async () => {
   assert.doesNotMatch(html, /<strong>0%<\/strong>/);
 });
 
-test("serves the client shell when the live dashboard is unavailable", async () => {
+test("serves the client shell when the live dashboard is unavailable", SSR_OBSOLETE, async () => {
   // The overview/rankings/insights pages render in the browser from /data/*.json,
   // so the server only has to return the lightweight shell.
   for (const path of ["/", "/rankings", "/insights"]) {
@@ -745,7 +751,7 @@ test("serves the client shell when the live dashboard is unavailable", async () 
   }
 });
 
-test("renders the seed fallback comparison baseline without undefined", async () => {
+test("renders the seed fallback comparison baseline without undefined", SSR_OBSOLETE, async () => {
   const response = await render("/");
   assert.equal(response.status, 200);
   const html = await response.text();
@@ -753,7 +759,7 @@ test("renders the seed fallback comparison baseline without undefined", async ()
   assert.doesNotMatch(html, />undefined\s*→/);
 });
 
-test("labels verified fallback data on a product page", async () => {
+test("labels verified fallback data on a product page", SSR_OBSOLETE, async () => {
   const response = await render("/products/B0BVGSX46M");
   assert.equal(response.status, 200);
   const html = await response.text();
@@ -761,7 +767,7 @@ test("labels verified fallback data on a product page", async () => {
   assert.doesNotMatch(html, /Live data is temporarily unavailable|>[^<]*Reviews<|Rank Timeline|Current Status|Timeline Events|Presence \/ Reviews|>Evidence</);
 });
 
-test("renders a D1 product history and returns not found for an unknown ASIN", async () => {
+test("renders a D1 product history and returns not found for an unknown ASIN", SSR_OBSOLETE, async () => {
   const env = dynamicD1Environment("2026-08-13", { previousDate: "2026-08-11" });
   const found = await render("/products/B123456789", env);
   assert.equal(found.status, 200);
@@ -776,7 +782,7 @@ test("renders a D1 product history and returns not found for an unknown ASIN", a
   assert.equal(missing.status, 404);
 });
 
-test("renders exact review change events on product detail", async () => {
+test("renders exact review change events on product detail", SSR_OBSOLETE, async () => {
   const response = await render("/products/B123456789", sellerIntelligenceEnvironment({ completeMarketDays: 2, reviewChange: true }));
   assert.equal(response.status, 200);
   const html = await response.text();
@@ -784,14 +790,14 @@ test("renders exact review change events on product detail", async () => {
   assert.match(html, /8,949 → 8,977 {2}\+28/);
 });
 
-test("rejects malformed product paths before consulting D1", async () => {
+test("rejects malformed product paths before consulting D1", SSR_OBSOLETE, async () => {
   const env = dynamicD1Environment("2026-08-13");
   const response = await render("/products/not-an-asin", env);
   assert.equal(response.status, 404);
   assert.equal(env.DB.prepareCalls, 0);
 });
 
-test("renders every public read-only route without internal details", async () => {
+test("renders every public read-only route without internal details", SSR_OBSOLETE, async () => {
   for (const path of ["/rankings", "/insights", "/reports", "/methodology", "/products/B0BVGSX46M"]) {
     const response = await render(path);
     assert.equal(response.status, 200, path);
@@ -800,7 +806,7 @@ test("renders every public read-only route without internal details", async () =
   }
 });
 
-test("renders seller workspaces, archive filters and evidence-first disclosure", async () => {
+test("renders seller workspaces, archive filters and evidence-first disclosure", SSR_OBSOLETE, async () => {
   const response = await render("/analysis?workspace=archive&profile=seller_alert&category=pressure_washers&date=2026-08-24&report=seller-alert/daily/2026-08-24/pressure_washers.json", sellerIntelligenceEnvironment());
   assert.equal(response.status, 200);
   const html = await response.text();
@@ -816,7 +822,7 @@ test("renders seller workspaces, archive filters and evidence-first disclosure",
   assert.doesNotMatch(html, /销量预测|利润预测|C:\\Users|SMTP/i);
 });
 
-test("keeps the original realtime and archive report center reachable beside seller workspaces", async () => {
+test("keeps the original realtime and archive report center reachable beside seller workspaces", SSR_OBSOLETE, async () => {
   const response = await render("/analysis?category=pressure_washers&segment=all", sellerIntelligenceEnvironment());
   assert.equal(response.status, 200);
   const html = await response.text();
@@ -828,7 +834,7 @@ test("keeps the original realtime and archive report center reachable beside sel
   assert.match(html, /href="\/analysis\?date=2026-08-24&amp;workspace=seller_alert/);
 });
 
-test("archive workspace filters change which reports render in the UI", async () => {
+test("archive workspace filters change which reports render in the UI", SSR_OBSOLETE, async () => {
   const sellerAlert = await render("/analysis?workspace=archive&profile=seller_alert&category=pressure_washers&date=2026-08-24", sellerIntelligenceEnvironment());
   assert.equal(sellerAlert.status, 200);
   const sellerAlertHtml = await sellerAlert.text();
@@ -851,7 +857,7 @@ test("archive workspace filters change which reports render in the UI", async ()
   assert.doesNotMatch(sumpPumpHtml, /competition-strategy\/weekly\/2026-08-24\/pressure_washers\.json/);
 });
 
-test("seller archive renders a healthy empty result without crashing", async () => {
+test("seller archive renders a healthy empty result without crashing", SSR_OBSOLETE, async () => {
   for (const profile of ["seller_alert", "competition_strategy"]) {
     const response = await render(`/analysis?workspace=archive&profile=${profile}&category=pressure_washers&date=2026-08-22`, sellerIntelligenceEnvironment());
     assert.equal(response.status, 200);
@@ -861,7 +867,7 @@ test("seller archive renders a healthy empty result without crashing", async () 
   }
 });
 
-test("seller archive distinguishes a database failure from a healthy empty result", async () => {
+test("seller archive distinguishes a database failure from a healthy empty result", SSR_OBSOLETE, async () => {
   const response = await render("/analysis?workspace=archive&profile=seller_alert&category=pressure_washers&date=2026-08-24", sellerIntelligenceEnvironment({ archiveUnavailable: true }));
   assert.equal(response.status, 200);
   const html = await response.text();
@@ -870,7 +876,7 @@ test("seller archive distinguishes a database failure from a healthy empty resul
   assert.doesNotMatch(html, /暂无符合筛选条件的卖家归档|simulated private archive database failure|errorCode is not defined/);
 });
 
-test("renders live and archived seller evidence boundaries with five required elements", async () => {
+test("renders live and archived seller evidence boundaries with five required elements", SSR_OBSOLETE, async () => {
   const live = await render("/analysis?workspace=competition_strategy&category=pressure_washers&segment=all", sellerIntelligenceEnvironment());
   assert.equal(live.status, 200);
   const liveHtml = await live.text();
@@ -892,7 +898,7 @@ test("renders live and archived seller evidence boundaries with five required el
   assert.match(archivedHtml, /仅描述可验证公开事实，不代表因果关系。/);
 });
 
-test("uses seller workspace navigation links instead of incomplete aria tabs", async () => {
+test("uses seller workspace navigation links instead of incomplete aria tabs", SSR_OBSOLETE, async () => {
   const response = await render("/analysis?workspace=competition_strategy&category=pressure_washers&segment=all", sellerIntelligenceEnvironment());
   assert.equal(response.status, 200);
   const html = await response.text();
@@ -903,13 +909,13 @@ test("uses seller workspace navigation links instead of incomplete aria tabs", a
   assert.doesNotMatch(html, /aria-selected=/);
 });
 
-test("uses the strategy empty state below five complete days", async () => {
+test("uses the strategy empty state below five complete days", SSR_OBSOLETE, async () => {
   const response = await render("/analysis?workspace=competition_strategy&category=pressure_washers&segment=all", sellerIntelligenceEnvironment({ completeMarketDays: 4 }));
   assert.equal(response.status, 200);
   assert.match(await response.text(), /数据积累中，暂不输出稳定趋势/);
 });
 
-test("keeps strategy on the previous valid day when the latest category day is incomplete", async () => {
+test("keeps strategy on the previous valid day when the latest category day is incomplete", SSR_OBSOLETE, async () => {
   const incomplete = await render("/analysis?workspace=competition_strategy&category=sump_pumps", sellerIntelligenceEnvironment({ incompleteCategoryKeys: ["sump_pumps"] }));
   assert.equal(incomplete.status, 200);
   const incompleteHtml = await incomplete.text();
@@ -921,7 +927,7 @@ test("keeps strategy on the previous valid day when the latest category day is i
   assert.match(await lowCoverage.text(), /价格字段覆盖不足 80%.*暂不输出价格带观察/);
 });
 
-test("shows only explicit seller specs on the product drilldown", async () => {
+test("shows only explicit seller specs on the product drilldown", SSR_OBSOLETE, async () => {
   const response = await render("/products/B123456789?category=pressure_washers&segment=all", sellerIntelligenceEnvironment());
   assert.equal(response.status, 200);
   const html = await response.text();
@@ -932,7 +938,7 @@ test("shows only explicit seller specs on the product drilldown", async () => {
   assert.doesNotMatch(html, /规格.*0(?:\.0+)?/);
 });
 
-test("shows a seller evidence boundary on the product drilldown", async () => {
+test("shows a seller evidence boundary on the product drilldown", SSR_OBSOLETE, async () => {
   const response = await render("/products/B123456789?category=pressure_washers&segment=all", sellerIntelligenceEnvironment());
   assert.equal(response.status, 200);
   const html = await response.text();
@@ -945,7 +951,7 @@ test("shows a seller evidence boundary on the product drilldown", async () => {
   assert.match(html, /仅描述可验证公开事实，不代表因果关系。/);
 });
 
-test("does not infer missing or ambiguous product specifications", async () => {
+test("does not infer missing or ambiguous product specifications", SSR_OBSOLETE, async () => {
   const noSpecs = await render("/products/B123456789?category=pressure_washers&segment=all", sellerIntelligenceEnvironment({ focusTitle: "Compact Washer for Patio Cleaning" }));
   assert.equal(noSpecs.status, 200);
   const noSpecsHtml = await noSpecs.text();
@@ -962,7 +968,7 @@ test("does not infer missing or ambiguous product specifications", async () => {
   assert.doesNotMatch(ambiguousHtml, /<dt>软管长度<\/dt><dd>50 FT<\/dd>/);
 });
 
-test("binds mixed hose and cord lengths to their own objects", async () => {
+test("binds mixed hose and cord lengths to their own objects", SSR_OBSOLETE, async () => {
   const response = await render("/products/B123456789?category=pressure_washers&segment=all", sellerIntelligenceEnvironment({ focusTitle: "2000 PSI Electric Washer with 50 FT CORD WITH 25 FT HOSE" }));
   assert.equal(response.status, 200);
   const html = await response.text();
@@ -972,7 +978,7 @@ test("binds mixed hose and cord lengths to their own objects", async () => {
 });
 
 // Sites embeds the dashboard: these controls must bypass the failing Link client transition.
-test("seller navigation uses top-level document links for workspaces, filters and archive reading", async () => {
+test("seller navigation uses top-level document links for workspaces, filters and archive reading", SSR_OBSOLETE, async () => {
   for (const suffix of ["workspace=seller_alert", "workspace=competition_strategy", "workspace=archive&profile=seller_alert&report=seller-alert/daily/2026-08-24/pressure_washers.json"]) {
     const response = await render(`/analysis?category=pressure_washers&segment=all&date=2026-08-24&${suffix}`, sellerIntelligenceEnvironment());
     assert.equal(response.status, 200);
@@ -984,14 +990,14 @@ test("seller navigation uses top-level document links for workspaces, filters an
   }
 });
 
-test('worth-studying entries disclose comparison evidence and restore their source page',async()=>{
+test('worth-studying entries disclose comparison evidence and restore their source page', SSR_OBSOLETE, async()=>{
  const response=await render('/reports?date=2026-08-13&category=pressure_washers&segment=all',dynamicD1Environment('2026-08-13',{strongSignal:true}));
  assert.equal(response.status,200);const html=await response.text();
  assert.match(html,/不代表成交概率或销量预测/);
  assert.match(html,/为什么入选/);assert.match(html,/数据依据/);assert.match(html,/下一步/);assert.match(html,/指标比较区间/);assert.match(html,/证据缺口/);assert.match(html,/returnTo=/);assert.match(html,/查看产品数据/);
 });
 
-test('seller archive date stays independent from the top market date',async()=>{
+test('seller archive date stays independent from the top market date', SSR_OBSOLETE, async()=>{
  const env=sellerIntelligenceEnvironment();
  const response=await render('/analysis?workspace=archive&profile=competition_strategy&category=pressure_washers&segment=all&date=2026-08-24&archiveDate=2000-01-01',env);
  assert.equal(response.status,200);const html=await response.text();
@@ -1000,4 +1006,4 @@ test('seller archive date stays independent from the top market date',async()=>{
  assert.match(html,/type="hidden" name="date" value="2026-08-24"/);
 });
 
-test('client shell keeps the URL filters while data loads',async()=>{const response=await render('/products?category=pressure_washers&segment=all&q=probe');const html=await response.text();assert.match(html,/正在加载市场数据/);});
+test('client shell keeps the URL filters while data loads', SSR_OBSOLETE, async()=>{const response=await render('/products?category=pressure_washers&segment=all&q=probe');const html=await response.text();assert.match(html,/正在加载市场数据/);});

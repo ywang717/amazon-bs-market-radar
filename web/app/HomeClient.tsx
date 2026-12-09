@@ -2,7 +2,7 @@
 
 import { loadLiveDashboard, type DashboardView } from "@/lib/live-dashboard-data";
 import { createClientDashboardStore, loadClientDashboardData } from "@/lib/client-store";
-import { Suspense, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { compareRankings } from "@/lib/analytics";
 import { buildAnalyticalCategory, buildBrandMovement, buildBrandStructure, buildMarketSignals, buildMarketState, buildProductRows, buildWorthStudyingProducts, formatExactNumber, groupMarketSignals } from "@/lib/ui-intelligence";
@@ -37,8 +37,6 @@ export default function HomeClient() {
 
   useEffect(() => {
     let cancelled = false;
-    setData(null);
-    setFailed(false);
     loadClientDashboardData()
       .then((payload) => loadLiveDashboard({ store: createClientDashboardStore(payload), marketDate: requestedDate }))
       .then((view) => { if (!cancelled) setData(view); })

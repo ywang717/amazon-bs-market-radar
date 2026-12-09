@@ -16,11 +16,11 @@ test('shared command-center primitives exist with evidence and action regions', 
 
 test('primary page groups use the structural workspace regions', async () => {
   const pages = await Promise.all([
-    source('page.tsx'),
-    source('market/page.tsx'),
-    source('products/page.tsx'),
-    source('reports/page.tsx'),
-    source('analysis/page.tsx'),
+    source('HomeClient.tsx'),
+    source('market/MarketClient.tsx'),
+    source('products/ProductsClient.tsx'),
+    source('reports/ReportsClient.tsx'),
+    source('analysis/AnalysisClient.tsx'),
     source('garden/opportunities/page.tsx'),
   ]);
   for (const text of pages) assert.match(text, /WorkspaceShell|DecisionHero|workspaceGrid/);
@@ -46,7 +46,7 @@ test('overview uses the wide canvas instead of reserving a blank hero row', asyn
 });
 
 test('overview renders one wide-screen metric rail without the legacy duplicate cards', async () => {
-  const page = await source('page.tsx');
+  const page = await source('HomeClient.tsx');
   assert.doesNotMatch(page, /MetricCard/);
   assert.doesNotMatch(page, /metricCardGrid/);
   assert.match(page, /label: "高优先级"/);

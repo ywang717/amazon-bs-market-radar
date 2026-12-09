@@ -1,6 +1,5 @@
 "use client";
 
-import type { Metadata } from "next";
 import { loadLiveDashboard, type DashboardView } from "@/lib/live-dashboard-data";
 import { createClientDashboardStore, loadClientDashboardData } from "@/lib/client-store";
 import { useEffect, useState } from "react";
@@ -25,8 +24,6 @@ export default function ProductsClient() {
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let cancelled = false;
-    setData(null);
-    setFailed(false);
     loadClientDashboardData()
       .then((payload) => loadLiveDashboard({ store: createClientDashboardStore(payload), marketDate: requestedDate }))
       .then((view) => { if (!cancelled) setData(view); })

@@ -80,7 +80,7 @@ node -e '
     ? [{ binding: "REPORTS", bucket_name: r2Bucket }]
     : [];
   if (allowedCategories) cfg.vars = { ...(cfg.vars || {}), SYNC_ALLOWED_CATEGORIES: allowedCategories };
-  cfg.kv_namespaces = kvId ? [{ binding: "PREGEN", id: kvId }] : [];
+  cfg.kv_namespaces = [];
   fs.writeFileSync(configPath, JSON.stringify(cfg, null, 1) + "\n");
 ' "$CONFIG" "$CF_WORKER_NAME" "$CF_D1_NAME" "$CF_D1_ID" "$CF_R2_BUCKET" "$CF_ALLOWED_CATEGORIES" "$CF_KV_ID"
 

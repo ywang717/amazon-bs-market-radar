@@ -1,7 +1,6 @@
 "use client";
 
 import { WorthStudying } from "../components/WorthStudying";
-import type { Metadata } from "next";
 import { WorkspaceShell } from "../components/WorkspaceShell";
 import { EvidenceRail } from "../components/EvidenceRail";
 import { ActionDock } from "../components/ActionDock";
@@ -30,8 +29,6 @@ export default function ReportsClient() {
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let cancelled = false;
-    setData(null);
-    setFailed(false);
     loadClientDashboardData()
       .then((payload) => loadLiveDashboard({ store: createClientDashboardStore(payload), marketDate: requestedDate }))
       .then((view) => { if (!cancelled) setData(view); })

@@ -1,6 +1,5 @@
 "use client";
 
-import type { Metadata } from "next";
 import Link from "next/link";
 import { SellerIntelligenceCenter, parseAnalysisSearchParams } from "./SellerIntelligenceCenter";
 import { AnalysisCenter } from "./AnalysisCenter";
@@ -26,8 +25,6 @@ export default function AnalysisClient() {
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let cancelled = false;
-    setData(null);
-    setFailed(false);
     loadClientDashboardData()
       .then((payload) => loadLiveDashboard({ store: createClientDashboardStore(payload), marketDate: requestedDate }))
       .then((view) => { if (!cancelled) setData(view); })
