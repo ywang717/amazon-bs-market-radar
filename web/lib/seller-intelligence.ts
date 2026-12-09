@@ -5,6 +5,7 @@ import { isValidMarketDate } from "./public-validation.ts";
 import { readExplicitSpecificationsForCategory, readExplicitSpecificationsForProduct } from "./product-specs.ts";
 import { validateMarketContext, type MarketContext } from "./market-context.ts";
 import { buildAnalyticalCategory, buildMarketSignals, type MarketSignal } from "./ui-intelligence.ts";
+import { getWorkerDb } from "./db-provider";
 import {
   validateSellerIntelligenceReport,
   type SellerIntelligenceReport,
@@ -325,7 +326,7 @@ export async function listSellerIntelligenceReports(filters: {
     values.push(filters.segment);
   }
   const where = clauses.length ? ` WHERE ${clauses.join(" AND ")}` : "";
-  const { getD1 } = await import("./d1.ts");
+  const { getD1 } = getWorkerDb();
   const db = getD1();
   const rows = await db
     .prepare(
@@ -337,7 +338,7 @@ export async function listSellerIntelligenceReports(filters: {
 }
 
 export async function readSellerIntelligenceReport(key: string) {
-  const { getD1 } = await import("./d1.ts");
+  const { getD1 } = getWorkerDb();
   const db = getD1();
   const row = await db
     .prepare("SELECT content_json FROM seller_intelligence_reports WHERE key = ?")
@@ -358,10 +359,8 @@ export async function readSellerIntelligenceReport(key: string) {
 }
 
 export async function loadVerifiedLiveDashboardFromD1(marketDate?: string) {
-  const [{ getD1 }, { createD1DashboardStore }] = await Promise.all([
-    import("./d1.ts"),
-    import("./dashboard-store.ts"),
-  ]);
+  const { getD1 } = getWorkerDb();
+  const { createD1DashboardStore } = await import("./dashboard-store.ts");
   const db = getD1();
   return loadVerifiedDashboardFromStore(createD1DashboardStore(db), { marketDate });
 }

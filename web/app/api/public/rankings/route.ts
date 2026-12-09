@@ -1,7 +1,7 @@
 import { categories, type CategoryKey } from "@/lib/catalog";
 import { ensureSchema, getD1 } from "@/lib/d1";
 import { createD1DashboardStore } from "@/lib/dashboard-store";
-import { loadLiveDashboard } from "@/lib/live-dashboard-data";
+import { loadLiveDashboard } from "@/lib/server-dashboard";
 import { createMarketContextResolver, resolvePublicMarketQuery } from "@/lib/market-context";
 import { isValidMarketDate } from "@/lib/public-validation";
 import { compareRankings, validateCategory } from "@/lib/analytics";

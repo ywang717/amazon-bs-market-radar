@@ -1,4 +1,4 @@
-import { loadAnalyticalOverview } from "@/lib/live-dashboard-data";
+import { loadAnalyticalOverview } from "@/lib/server-dashboard";
 import { parseMarketContext } from "@/lib/market-context";
 import { buildAnalyticalCategory, buildClassificationCoverage, buildMarketSignals } from "@/lib/ui-intelligence";
 

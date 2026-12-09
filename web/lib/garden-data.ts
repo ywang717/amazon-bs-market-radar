@@ -1,6 +1,7 @@
 import { productionCategoryRegistry } from './category-registry.ts';
 import { validateCategory } from './analytics.ts';
 import type { ObservationRow, ProductMetadataRow, CategoryDayRow } from './dashboard-store.ts';
+import { getWorkerDb } from "./db-provider";
 type FormTerm = {pattern:string;label:string};
 const FORM_TERMS:readonly FormTerm[]=[
  {pattern:'portable',label:'便携'},
@@ -95,7 +96,7 @@ export function gardenRegistryCategories():readonly GardenRegistry[] {
 export async function loadGardenData():Promise<GardenData> {
  const categories=gardenRegistryCategories();
  try {
-  const {getD1,ensureSchema}=await import('./d1.ts'); const db=getD1();await ensureSchema(db);
+  const {getD1,ensureSchema}=getWorkerDb(); const db=getD1();await ensureSchema(db);
   // Scope queries to garden and bound history; old project records are untouched.
   const keys=categories.map(c=>c.categoryKey); if(!keys.length)return {latestMarketDate:null,updatedAt:null,categories:[],weeklyReports:[]};
   const placeholders=keys.map(()=>'?').join(',');

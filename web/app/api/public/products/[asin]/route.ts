@@ -1,4 +1,4 @@
-import { loadLiveProduct } from "@/lib/live-dashboard-data";
+import { loadLiveProduct } from "@/lib/server-dashboard";
 import { isValidAsin } from "@/lib/public-validation";
 
 export async function GET(_: Request, { params }: { params: Promise<{ asin: string }> }) {

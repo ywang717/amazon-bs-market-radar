@@ -1,6 +1,6 @@
 import type { CategoryKey } from "@/lib/catalog";
 import { buildLiveAnalysisReport } from "@/lib/live-analysis";
-import { loadLiveDashboard } from "@/lib/live-dashboard-data";
+import { loadLiveDashboard } from "@/lib/server-dashboard";
 import { productionMarketContextResolver, resolvePublicMarketQuery, type MarketContext } from "@/lib/market-context";
 import { buildAnalyticalCategory } from "@/lib/ui-intelligence";
 

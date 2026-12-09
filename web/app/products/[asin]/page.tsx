@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { loadLiveDashboard, loadLiveProduct } from "@/lib/live-dashboard-data";
+import { loadLiveDashboard, loadLiveProduct } from "@/lib/server-dashboard";
 import { readExplicitSpecificationsForProduct } from "@/lib/product-specs";
 import type { ProductMetadata } from "@/lib/product-metadata";
 import { safeListReturn } from "@/lib/view-state";
