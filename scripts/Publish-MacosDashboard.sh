@@ -87,6 +87,12 @@ if [ "$failures" -gt 0 ]; then
   echo "publish finished with $failures failing target(s)" >&2
   exit 1
 fi
+# Refresh the pre-rendered HTML so the Worker keeps answering page views from KV
+# (a full server render exceeds the Workers free plan's CPU budget).
+if [ "${AMAZON_BS_SKIP_PRERENDER:-0}" != "1" ]; then
+  "$PROJECT_ROOT/scripts/Prerender-DashboardPages.sh" || echo "prerender failed (ignored)" >&2
+fi
+
 echo "publish finished"
 
 # After a successful publish, refresh the 庭院与花园 categories as a best-effort

@@ -226,3 +226,22 @@ chatgpt.site 已重发 21 个完整市场日（其余 20 个是本地 PARTIAL �
 「每日只抓 4 个榜单」的裁剪配置会被判为「与注册表不匹配」，所以定时任务恢复为全量采集；
 自托管 Worker 仍然通过 `SYNC_ALLOWED_CATEGORIES` 只保留 4 个榜单（性能不变），
 garden 补采改为可选（`AMAZON_BS_GARDEN_PASS=1`），默认不再重复抓取。
+
+## 静态预渲染（解决免费额度 1102）
+
+免费计划单请求 10ms CPU 装不下整页 RSC 渲染，所以改成「本地渲染 + KV 分发」：
+
+1. `scripts/Prerender-DashboardPages.sh`
+   - `wrangler d1 export` 导出线上库 → 灌进临时本地 D1（不影响开发数据）
+   - 本地 `wrangler dev --local` 起服务（本机 CPU 不受限）
+   - 渲染 72 个页面：9 条路由 ×（默认 / 4 个榜单 × machines|all）
+   - 上传到 KV 命名空间 `PREGEN`，key 形如 `page:/market?category=pressure_washers&segment=machines`
+2. `worker/index.ts` 在 SSR 前先查 KV：
+   - 命中直接返回 HTML（`x-pregen: 1`，一次 KV 读取）
+   - 未命中先按「去掉 date/view/window/signal_level 等易变参数」再查一次
+   - `?__rsc` 请求、`/api/*`、`/_next/*` 不拦截
+3. 每日发布成功后自动跑一次预渲染（`AMAZON_BS_SKIP_PRERENDER=1` 可跳过）。
+
+实测：8 个主页面 × 6 轮 = 48 次请求，**0 次 1102，全部由 KV 命中**。
+局限：产品详情页（`/products/<ASIN>`）和客户端 RSC 跳转仍走 SSR，偶尔可能 1102；
+需要的话可以再扩预渲染清单，或升级 Workers Paid。

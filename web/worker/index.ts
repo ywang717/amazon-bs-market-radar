@@ -2,11 +2,52 @@
 import { handleImageOptimization, DEFAULT_DEVICE_SIZES, DEFAULT_IMAGE_SIZES } from "vinext/server/image-optimization";
 import handler from "vinext/server/app-router-entry";
 
+
+// Pre-rendered pages: the daily job renders the dashboard locally and stores the
+// HTML in KV, so a page view costs a single KV read instead of a full React
+// server render (which exceeds the Workers free plan's 10ms CPU budget).
+const PREGEN_ROUTES = new Set(["/", "/market", "/products", "/brands", "/rankings", "/reports", "/analysis", "/insights", "/garden"]);
+const KEEP_PARAMS = new Set(["category", "segment"]);
+
+function pregenKey(url: URL, exact: boolean): string {
+  if (!PREGEN_ROUTES.has(url.pathname)) return "";
+  const params = new URLSearchParams();
+  for (const [name, value] of url.searchParams) {
+    if (exact || KEEP_PARAMS.has(name)) params.append(name, value);
+  }
+  const query = params.toString();
+  return `page:${url.pathname}${query ? `?${query}` : ""}`;
+}
+
+async function servePregen(request: Request, env: Env): Promise<Response | null> {
+  if (request.method !== "GET") return null;
+  const store = (env as { PREGEN?: KVNamespace }).PREGEN;
+  if (!store) return null;
+  const url = new URL(request.url);
+  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/_next/")) return null;
+  if (url.searchParams.has("_rsc") || (request.headers.get("rsc") ?? "") === "1") return null;
+  if (!(request.headers.get("accept") ?? "").includes("text/html")) return null;
+
+  const exactKey = pregenKey(url, true);
+  if (!exactKey) return null;
+  let html = await store.get(exactKey);
+  if (!html) html = await store.get(pregenKey(url, false));
+  if (!html) return null;
+  return new Response(html, {
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "public, max-age=60, stale-while-revalidate=300",
+      "x-pregen": "1",
+    },
+  });
+}
+
 interface Env {
   ASSETS: Fetcher;
   DB: D1Database;
   REPORTS: R2Bucket;
   SYNC_SECRET?: string;
+  PREGEN?: KVNamespace;
   IMAGES: {
     input(stream: ReadableStream): {
       transform(options: Record<string, unknown>): {
@@ -40,6 +81,9 @@ function withSecurityHeaders(response: Response): Response {
 const worker = {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
+
+    const pregen = await servePregen(request, env);
+    if (pregen) return withSecurityHeaders(pregen);
 
     if (url.pathname === "/_vinext/image") {
       const allowedWidths = [...DEFAULT_DEVICE_SIZES, ...DEFAULT_IMAGE_SIZES];
