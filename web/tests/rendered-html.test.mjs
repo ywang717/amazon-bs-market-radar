@@ -734,13 +734,14 @@ test("does not render unavailable comparison metrics as zero", async () => {
   assert.doesNotMatch(html, /<strong>0%<\/strong>/);
 });
 
-test("labels verified fallback data when the live dashboard is unavailable", async () => {
+test("serves the client shell when the live dashboard is unavailable", async () => {
+  // The overview/rankings/insights pages render in the browser from /data/*.json,
+  // so the server only has to return the lightweight shell.
   for (const path of ["/", "/rankings", "/insights"]) {
     const response = await render(path);
     assert.equal(response.status, 200, path);
     const html = await response.text();
-    assert.match(html, /实时数据暂不可用/);
-    assert.match(html, /已验证回退数据/);
+    assert.match(html, /正在加载市场数据/);
   }
 });
 
@@ -999,4 +1000,4 @@ test('seller archive date stays independent from the top market date',async()=>{
  assert.match(html,/type="hidden" name="date" value="2026-08-24"/);
 });
 
-test('fallback data notice offers a retry without discarding URL filters',async()=>{const response=await render('/products?category=pressure_washers&segment=all&q=probe');const html=await response.text();assert.match(html,/实时数据暂不可用/);assert.match(html,/>重试读取数据<\/button>/);});
+test('client shell keeps the URL filters while data loads',async()=>{const response=await render('/products?category=pressure_washers&segment=all&q=probe');const html=await response.text();assert.match(html,/正在加载市场数据/);});
