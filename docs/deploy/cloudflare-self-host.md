@@ -287,3 +287,18 @@ garden 补采改为可选（`AMAZON_BS_GARDEN_PASS=1`），默认不再重复抓
 
 验证：9 条路由 + 1 个历史日期深链全部无 JS/HTTP 错误；市场页
 「两日比较 / 区间分析 / 单日 / 切换品类」状态与 URL 均正确更新。
+
+## 每日数据更新监控
+
+`com.amazonbs.monitor`（launchd，每天 12:00）调用 `scripts/Monitor-DashboardData.sh`：
+
+1. 读取最新本地采集日（有回执的日期）、线上 D1 `/api/health` 的 `latest_data_date`、
+   以及页面实际渲染的 `/data/snapshots.json` 最新日期；
+2. 三者一致 → 记 OK 并退出；
+3. 不一致时按顺序修复：
+   - D1 落后 → 重新发布该日（`Publish-MacosDashboard.sh`）
+   - 客户端 JSON 落后 → 重新导出并部署资产（`Refresh-ClientData.sh`）
+   - 仍落后 → 跑完整每日流水线（`Start-Amazon-BS-macos.sh -Mode DailyAuto`）再发布
+4. 每次结果写入 `var/scheduler/monitor.log`。
+
+手动执行：`scripts/Monitor-DashboardData.sh`（设置 `DASHBOARD_URL` / `DASHBOARD_PROXY` 可覆盖默认站点与代理）。
